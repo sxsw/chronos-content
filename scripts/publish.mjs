@@ -17,7 +17,7 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const PUBLIC_BASE_URL = 'https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages'
 
 const BANNER_FIELDS = ['id', 'title', 'description', 'backgroundColor', 'imageUrl', 'ctaUrl', 'order']
-const SPONSOR_FIELDS = ['id', 'name', 'logoUrl', 'linkUrl', 'order']
+const SPONSOR_FIELDS = ['id', 'name', 'logoUrl', 'linkUrl', 'order', 'badges']
 
 function pick(obj, fields) {
   const result = {}

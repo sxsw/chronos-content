@@ -98,7 +98,12 @@ function isValidUrl(value, filename, fieldName, errors) {
 }
 
 const BANNER_FIELDS = ['id', 'title', 'description', 'backgroundColor', 'imageUrl', 'ctaUrl', 'order']
-const SPONSOR_FIELDS = ['id', 'name', 'logoUrl', 'linkUrl', 'order']
+const SPONSOR_FIELDS = ['id', 'name', 'logoUrl', 'linkUrl', 'order', 'badges']
+
+// Mirrors profile-badge.ts's BADGE_TYPE_BY_NAME on the mobile side, exactly —
+// dashboard editors write these names. Unlike the app's lenient coercion,
+// an unrecognized name here is a hard validation error (authoring surface).
+export const RECOGNIZED_BADGE_NAMES = ['platinum', 'edu', 'innovation', 'film & tv', 'film', 'music']
 
 function validateItem(item, index, kind, fields, assetsDir, seenIds, errors, warnings) {
   const label = `${kind}[${index}]`
@@ -168,6 +173,20 @@ function validateItem(item, index, kind, fields, assetsDir, seenIds, errors, war
 
     if (item.logoUrl === null) {
       warnings.push(`${label} (${id ?? '?'}): logoUrl is null — dropped, will not appear in the app`)
+    }
+
+    if (item.badges !== undefined && item.badges !== null) {
+      if (!Array.isArray(item.badges)) {
+        errors.push(`${label} (${id ?? '?'}): badges must be undefined, null, or an array of strings`)
+      } else {
+        for (const name of item.badges) {
+          if (typeof name !== 'string' || !RECOGNIZED_BADGE_NAMES.includes(name)) {
+            errors.push(
+              `${label} (${id ?? '?'}): badges contains unrecognized name "${name}" (expected one of: ${RECOGNIZED_BADGE_NAMES.join(', ')})`,
+            )
+          }
+        }
+      }
     }
   }
 

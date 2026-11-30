@@ -50,7 +50,8 @@
         "name": "Acme Co",
         "logoUrl": "https://example.com/acme-logo.png",
         "linkUrl": "https://example.com/acme",
-        "order": 1
+        "order": 1,
+        "badges": ["music"]
       }
     ]
   }

@@ -53,7 +53,11 @@ function bannerCard(banner) {
 function sponsorRow(sponsor, dropped) {
   const classes = dropped ? 'sponsor dropped' : 'sponsor'
   const badge = dropped ? '<span class="badge badge-warn">dropped — will not appear in the app</span>' : ''
-  return `<div class="${classes}">${escapeHtml(sponsor.name)}${badge}</div>`
+  const restriction =
+    Array.isArray(sponsor.badges) && sponsor.badges.length > 0
+      ? `<span class="badge">Restricted: ${escapeHtml(sponsor.badges.join(', '))}</span>`
+      : ''
+  return `<div class="${classes}">${escapeHtml(sponsor.name)}${badge}${restriction}</div>`
 }
 
 export function renderPreview(document, warnings = []) {

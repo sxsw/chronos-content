@@ -92,6 +92,45 @@ test('a sponsor with no logoUrl warns that it will be dropped', () => {
   assert.ok(warnings.some(w => w.includes('dropped')))
 })
 
+test('a sponsor with a valid badges array passes', () => {
+  const doc = {
+    banners: {clubhouse: [], loggedOut: [], common: []},
+    sponsors: {
+      masterSponsors: [],
+      majorSponsors: [{id: 's1', name: 'N', logoUrl: null, linkUrl: null, order: 0, badges: ['music', 'platinum']}],
+    },
+  }
+  const {errors} = validateDocument(doc, {assetsDir: FIXTURES})
+  assert.ok(!errors.some(e => e.includes('badges')))
+})
+
+test('a sponsor with an unrecognized badge name fails', () => {
+  const doc = {
+    banners: {clubhouse: [], loggedOut: [], common: []},
+    sponsors: {
+      masterSponsors: [],
+      majorSponsors: [{id: 's1', name: 'N', logoUrl: null, linkUrl: null, order: 0, badges: ['music', 'vip']}],
+    },
+  }
+  const {errors} = validateDocument(doc, {assetsDir: FIXTURES})
+  assert.ok(errors.some(e => e.includes('badges') && e.includes('"vip"')))
+})
+
+test('a sponsor with badges null or absent still passes (unrestricted)', () => {
+  const doc = {
+    banners: {clubhouse: [], loggedOut: [], common: []},
+    sponsors: {
+      masterSponsors: [],
+      majorSponsors: [
+        {id: 's1', name: 'N', logoUrl: null, linkUrl: null, order: 0, badges: null},
+        {id: 's2', name: 'N2', logoUrl: null, linkUrl: null, order: 1},
+      ],
+    },
+  }
+  const {errors} = validateDocument(doc, {assetsDir: FIXTURES})
+  assert.ok(!errors.some(e => e.includes('badges')))
+})
+
 test('empty banners and sponsors both warn', () => {
   const {warnings} = validateDocument(
     {banners: {clubhouse: [], loggedOut: [], common: []}, sponsors: {masterSponsors: [], majorSponsors: []}},

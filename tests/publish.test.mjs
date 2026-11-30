@@ -118,6 +118,41 @@ test('running twice with no draft change is a no-op (idempotence)', () => {
   assert.equal(second.unchanged, true)
 })
 
+test('a sponsor badges field survives publish/serialization unchanged', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const draft = {
+    banners: {clubhouse: [], loggedOut: [], common: []},
+    sponsors: {masterSponsors: [], majorSponsors: [{id: 's1', name: 'N', logoUrl: null, linkUrl: null, order: 0, badges: ['music']}]},
+  }
+  const {document} = publish({draft, assetsDir, previous: null, outDir: makeOutDir()})
+  assert.deepEqual(document.sponsors.majorSponsors[0].badges, ['music'])
+})
+
+test('changing only a sponsor\'s badges still triggers a fresh updatedAt', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const outDir = makeOutDir()
+  const sponsor = {id: 's1', name: 'N', logoUrl: null, linkUrl: null, order: 0}
+  const first = publish({
+    draft: {banners: {clubhouse: [], loggedOut: [], common: []}, sponsors: {masterSponsors: [], majorSponsors: [{...sponsor, badges: ['music']}]}},
+    assetsDir,
+    previous: null,
+    outDir,
+    now: '2026-01-01T00:00:00.000Z',
+  })
+  const second = publish({
+    draft: {
+      banners: {clubhouse: [], loggedOut: [], common: []},
+      sponsors: {masterSponsors: [], majorSponsors: [{...sponsor, badges: ['platinum']}]},
+    },
+    assetsDir,
+    previous: first.document,
+    outDir,
+    now: '2026-02-01T00:00:00.000Z',
+  })
+  assert.equal(second.unchanged, false)
+  assert.equal(second.document.sponsors.majorSponsors[0].updatedAt, '2026-02-01T00:00:00.000Z')
+})
+
 test('revision increments on an actual change', () => {
   const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
   const outDir = makeOutDir()

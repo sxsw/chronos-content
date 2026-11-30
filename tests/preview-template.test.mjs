@@ -110,6 +110,23 @@ test('orders banners by (order, id)', () => {
   }
 })
 
+test('a restricted sponsor\'s rendered row contains the badge names', () => {
+  const docWithBadges = {
+    ...document,
+    sponsors: {
+      ...document.sponsors,
+      majorSponsors: [{...document.sponsors.majorSponsors[0], badges: ['music', 'platinum']}],
+    },
+  }
+  const html = renderPreview(docWithBadges, [])
+  assert.match(html, /Restricted: music, platinum/)
+})
+
+test('an unrestricted sponsor\'s row does not contain the "Restricted" text', () => {
+  const html = renderPreview(document, [])
+  assert.doesNotMatch(html, /Restricted/)
+})
+
 test('shows "no warnings" when there are none', () => {
   const html = renderPreview(document, [])
   assert.match(html, /no warnings/)
