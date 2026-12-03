@@ -1,6 +1,6 @@
 {
-  "revision": 6,
-  "updatedAt": "2026-11-19T12:40:57.769Z",
+  "revision": 7,
+  "updatedAt": "2026-12-03T18:30:18.789Z",
   "banners": {
     "clubhouse": [
       {
@@ -110,16 +110,7 @@
     ]
   },
   "sponsors": {
-    "masterSponsors": [
-      {
-        "id": "goodnotes",
-        "name": "GoodNotes",
-        "logoUrl": "https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/images/cd5b48c71505017e.png",
-        "linkUrl": "https://example.com",
-        "order": 0,
-        "updatedAt": "2026-11-18T21:26:54.076Z"
-      }
-    ],
+    "masterSponsors": [],
     "majorSponsors": [
       {
         "id": "major-1",
