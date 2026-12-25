@@ -18,6 +18,12 @@ export const PUBLIC_BASE_URL = 'https://raw.githubusercontent.com/sxsw/chronos-c
 
 const BANNER_FIELDS = ['id', 'title', 'description', 'backgroundColor', 'imageUrl', 'ctaUrl', 'order']
 const SPONSOR_FIELDS = ['id', 'name', 'logoUrl', 'linkUrl', 'order', 'badges']
+const POI_FIELDS = ['id', 'name', 'categories', 'year', 'scopes', 'geometry', 'activeFrom', 'activeTo', 'iconUrl', 'description', 'order']
+
+/** `pois` is optional in a draft — a document written before the POI contract still publishes. */
+function draftPoiEntries(draft) {
+  return Array.isArray(draft?.pois?.entries) ? draft.pois.entries : []
+}
 
 function pick(obj, fields) {
   const result = {}
@@ -84,6 +90,7 @@ function serialize(doc) {
   const common = doc.banners.common.map(item => pick(item, [...BANNER_FIELDS, 'updatedAt']))
   const masterSponsors = doc.sponsors.masterSponsors.map(item => pick(item, [...SPONSOR_FIELDS, 'updatedAt']))
   const majorSponsors = doc.sponsors.majorSponsors.map(item => pick(item, [...SPONSOR_FIELDS, 'updatedAt']))
+  const poiEntries = (doc.pois?.entries ?? []).map(item => pick(item, [...POI_FIELDS, 'updatedAt']))
   return {
     revision: doc.revision,
     updatedAt: doc.updatedAt,
@@ -95,6 +102,9 @@ function serialize(doc) {
     sponsors: {
       masterSponsors: [...masterSponsors].sort(byOrderThenId),
       majorSponsors: [...majorSponsors].sort(byOrderThenId),
+    },
+    pois: {
+      entries: [...poiEntries].sort(byOrderThenId),
     },
   }
 }
@@ -129,12 +139,18 @@ export function publish({
   })
   const rewrittenMasterSponsors = draft.sponsors.masterSponsors.map(rewriteSponsor)
   const rewrittenMajorSponsors = draft.sponsors.majorSponsors.map(rewriteSponsor)
+  const rewritePoi = poi => ({
+    ...pick(poi, POI_FIELDS),
+    iconUrl: resolveImageRef(poi.iconUrl ?? null, assetsDir, outImagesDir, warnings),
+  })
+  const rewrittenPoiEntries = draftPoiEntries(draft).map(rewritePoi)
 
   const previousClubhouseBanners = previous?.banners?.clubhouse ?? []
   const previousLoggedOutBanners = previous?.banners?.loggedOut ?? []
   const previousCommonBanners = previous?.banners?.common ?? []
   const previousMasterSponsors = previous?.sponsors?.masterSponsors ?? []
   const previousMajorSponsors = previous?.sponsors?.majorSponsors ?? []
+  const previousPoiEntries = previous?.pois?.entries ?? []
 
   const stampedClubhouseBanners = stampUpdatedAt(rewrittenClubhouseBanners, previousClubhouseBanners, BANNER_FIELDS, now)
   const stampedLoggedOutBanners = stampUpdatedAt(rewrittenLoggedOutBanners, previousLoggedOutBanners, BANNER_FIELDS, now)
@@ -143,13 +159,16 @@ export function publish({
   const stampedMasterSponsors = stampUpdatedAt(rewrittenMasterSponsors, previousMasterSponsors, SPONSOR_FIELDS, now)
   const stampedMajorSponsors = stampUpdatedAt(rewrittenMajorSponsors, previousMajorSponsors, SPONSOR_FIELDS, now)
   const stampedSponsors = {masterSponsors: stampedMasterSponsors, majorSponsors: stampedMajorSponsors}
+  const stampedPoiEntries = stampUpdatedAt(rewrittenPoiEntries, previousPoiEntries, POI_FIELDS, now)
+  const stampedPois = {entries: stampedPoiEntries}
 
-  const candidate = {revision: 0, updatedAt: now, banners: stampedBanners, sponsors: stampedSponsors}
+  const candidate = {revision: 0, updatedAt: now, banners: stampedBanners, sponsors: stampedSponsors, pois: stampedPois}
   const previousForCompare = {
     revision: 0,
     updatedAt: now,
     banners: {clubhouse: previousClubhouseBanners, loggedOut: previousLoggedOutBanners, common: previousCommonBanners},
     sponsors: {masterSponsors: previousMasterSponsors, majorSponsors: previousMajorSponsors},
+    pois: {entries: previousPoiEntries},
   }
   const unchanged = previous != null && JSON.stringify(withoutRevisionMetadata(candidate)) === JSON.stringify(withoutRevisionMetadata(previousForCompare))
 
@@ -158,7 +177,7 @@ export function publish({
   }
 
   const revision = (previous?.revision ?? 0) + 1
-  const document = serialize({revision, updatedAt: now, banners: stampedBanners, sponsors: stampedSponsors})
+  const document = serialize({revision, updatedAt: now, banners: stampedBanners, sponsors: stampedSponsors, pois: stampedPois})
 
   return {unchanged: false, document}
 }

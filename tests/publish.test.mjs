@@ -153,6 +153,106 @@ test('changing only a sponsor\'s badges still triggers a fresh updatedAt', () =>
   assert.equal(second.document.sponsors.majorSponsors[0].updatedAt, '2026-02-01T00:00:00.000Z')
 })
 
+// --- map POI layers -------------------------------------------------------
+// publish.mjs rebuilds the payload from a field allowlist rather than copying
+// content.json, so these are the tests that catch the whole `pois` section being
+// silently dropped at publish time.
+
+function poi(overrides = {}) {
+  return {
+    id: 'p1',
+    name: 'First Aid Station',
+    categories: ['first_aid'],
+    year: 2027,
+    scopes: ['sxsw'],
+    geometry: {type: 'Point', coordinates: [-97.7391, 30.263]},
+    activeFrom: null,
+    activeTo: null,
+    iconUrl: null,
+    description: null,
+    order: 0,
+    ...overrides,
+  }
+}
+
+function draftWithPois(entries) {
+  return {
+    banners: {clubhouse: [], loggedOut: [], common: []},
+    sponsors: {masterSponsors: [], majorSponsors: []},
+    pois: {entries},
+  }
+}
+
+test('the pois section survives publish instead of being dropped by the allowlist', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const {document} = publish({draft: draftWithPois([poi()]), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.equal(document.pois.entries.length, 1)
+  assert.equal(document.pois.entries[0].id, 'p1')
+})
+
+test('every POI field survives publish, geometry and window included', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const entry = poi({
+    categories: ['street_closure'],
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[[-97.741, 30.265], [-97.738, 30.265], [-97.738, 30.266], [-97.741, 30.265]]],
+    },
+    activeFrom: '2027-03-16T18:00:00-05:00',
+    activeTo: '2027-03-17T02:00:00-05:00',
+    scopes: ['sxsw', 'edu'],
+    description: 'd',
+  })
+  const {document} = publish({draft: draftWithPois([entry]), assetsDir, previous: null, outDir: makeOutDir()})
+  const published = document.pois.entries[0]
+  for (const field of ['categories', 'year', 'scopes', 'geometry', 'activeFrom', 'activeTo', 'description']) {
+    assert.deepEqual(published[field], entry[field], `${field} did not survive publish`)
+  }
+})
+
+test('a POI iconUrl asset: reference is hashed and rewritten like any other image', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const {document} = publish({draft: draftWithPois([poi({iconUrl: 'asset:a.png'})]), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.match(document.pois.entries[0].iconUrl, new RegExp(`^${PUBLIC_BASE_URL}/images/[0-9a-f]{16}\\.png$`))
+})
+
+test('POI entries are sorted by (order, id) in the published document', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const entries = [poi({id: 'p-b', order: 1}), poi({id: 'p-z', order: 0}), poi({id: 'p-a', order: 0})]
+  const {document} = publish({draft: draftWithPois(entries), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.deepEqual(
+    document.pois.entries.map(e => e.id),
+    ['p-a', 'p-z', 'p-b'],
+  )
+})
+
+test('an unchanged POI keeps its updatedAt and a changed one gets a fresh stamp', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const outDir = makeOutDir()
+  const first = publish({draft: draftWithPois([poi()]), assetsDir, previous: null, outDir, now: '2026-01-01T00:00:00.000Z'})
+  assert.equal(first.document.pois.entries[0].updatedAt, '2026-01-01T00:00:00.000Z')
+
+  const unchanged = publish({draft: draftWithPois([poi()]), assetsDir, previous: first.document, outDir, now: '2026-02-01T00:00:00.000Z'})
+  assert.equal(unchanged.unchanged, true)
+
+  const moved = publish({
+    draft: draftWithPois([poi({geometry: {type: 'Point', coordinates: [-97.74, 30.264]}})]),
+    assetsDir,
+    previous: first.document,
+    outDir,
+    now: '2026-03-01T00:00:00.000Z',
+  })
+  assert.equal(moved.unchanged, false)
+  assert.equal(moved.document.pois.entries[0].updatedAt, '2026-03-01T00:00:00.000Z')
+})
+
+test('a draft with no pois section still publishes, as an empty entries array', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const draft = {banners: {clubhouse: [], loggedOut: [], common: [banner()]}, sponsors: {masterSponsors: [], majorSponsors: []}}
+  const {document} = publish({draft, assetsDir, previous: null, outDir: makeOutDir()})
+  assert.deepEqual(document.pois, {entries: []})
+})
+
 test('revision increments on an actual change', () => {
   const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
   const outDir = makeOutDir()

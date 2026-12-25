@@ -143,5 +143,384 @@
         "order": 0
       }
     ]
+  },
+  "pois": {
+    "entries": [
+      {
+        "id": "sample-food-court-acc",
+        "name": "Food Court",
+        "categories": ["food"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7392, 30.2641]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 0
+      },
+      {
+        "id": "sample-food-court-palmer",
+        "name": "Food Truck Court",
+        "categories": ["food"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7549, 30.2588]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 1
+      },
+      {
+        "id": "sample-food-court-republic",
+        "name": "Food Court",
+        "categories": ["food"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7468, 30.2683]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 2
+      },
+      {
+        "id": "sample-merch-acc",
+        "name": "Merchandise Store",
+        "categories": ["merch"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7399, 30.2628]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 0
+      },
+      {
+        "id": "sample-merch-palmer",
+        "name": "Merchandise Store",
+        "categories": ["merch"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7561, 30.2579]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 1
+      },
+      {
+        "id": "sample-info-desk-acc-main",
+        "name": "Information Desk",
+        "categories": ["info_desk"],
+        "year": 2027,
+        "scopes": ["sxsw", "edu"],
+        "geometry": {"type": "Point", "coordinates": [-97.7397, 30.2636]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 0
+      },
+      {
+        "id": "sample-info-desk-acc-east",
+        "name": "Information Desk",
+        "categories": ["info_desk"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7385, 30.2644]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 1
+      },
+      {
+        "id": "sample-info-desk-palmer",
+        "name": "Information Desk",
+        "categories": ["info_desk"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7556, 30.2585]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 2
+      },
+      {
+        "id": "sample-activation-republic",
+        "name": "Activation Space",
+        "categories": ["activation"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7462, 30.2677]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Placeholder row — replace with the real activation list before publish.",
+        "order": 0
+      },
+      {
+        "id": "sample-activation-palmer",
+        "name": "Activation Space",
+        "categories": ["activation"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7545, 30.2576]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Placeholder row — replace with the real activation list before publish.",
+        "order": 1
+      },
+      {
+        "id": "sample-ems-acc",
+        "name": "EMS Post",
+        "categories": ["ems"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7404, 30.2633]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 0
+      },
+      {
+        "id": "sample-ems-palmer",
+        "name": "EMS Post",
+        "categories": ["ems"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7558, 30.259]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 1
+      },
+      {
+        "id": "sample-first-aid-acc",
+        "name": "First Aid Station",
+        "categories": ["first_aid"],
+        "year": 2027,
+        "scopes": ["sxsw", "edu"],
+        "geometry": {"type": "Point", "coordinates": [-97.7391, 30.263]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 0
+      },
+      {
+        "id": "sample-first-aid-palmer",
+        "name": "First Aid Station",
+        "categories": ["first_aid"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7552, 30.2581]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 1
+      },
+      {
+        "id": "sample-first-aid-republic",
+        "name": "First Aid Station",
+        "categories": ["first_aid"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.747, 30.2679]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 2
+      },
+      {
+        "id": "sample-police-acc",
+        "name": "Police Post",
+        "categories": ["police"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7408, 30.2639]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 0
+      },
+      {
+        "id": "sample-police-republic",
+        "name": "Police Post",
+        "categories": ["police"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7466, 30.2686]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 1
+      },
+      {
+        "id": "sample-accessibility-desk-acc",
+        "name": "Accessibility Desk",
+        "categories": ["accessibility_desk"],
+        "year": 2027,
+        "scopes": ["sxsw", "edu"],
+        "geometry": {"type": "Point", "coordinates": [-97.7394, 30.2638]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 0
+      },
+      {
+        "id": "sample-accessibility-desk-palmer",
+        "name": "Accessibility Desk",
+        "categories": ["accessibility_desk"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7553, 30.2587]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 1
+      },
+      {
+        "id": "sample-shuttle-stop-acc",
+        "name": "Shuttle Stop",
+        "categories": ["shuttle_stop"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7389, 30.2648]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 0
+      },
+      {
+        "id": "sample-shuttle-stop-palmer",
+        "name": "Shuttle Stop",
+        "categories": ["shuttle_stop"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7547, 30.2594]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 1
+      },
+      {
+        "id": "sample-shuttle-stop-republic",
+        "name": "Shuttle Stop",
+        "categories": ["shuttle_stop"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {"type": "Point", "coordinates": [-97.7472, 30.2688]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 2
+      },
+      {
+        "id": "sample-shuttle-route-acc-palmer",
+        "name": "Shuttle Route",
+        "categories": ["shuttle_route"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [-97.7389, 30.2648],
+            [-97.745, 30.263],
+            [-97.752, 30.26],
+            [-97.7547, 30.2594]
+          ]
+        },
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Placeholder route — overlay layer, drawn as a line, no pin.",
+        "order": 0
+      },
+      {
+        "id": "sample-shuttle-route-republic-loop",
+        "name": "Shuttle Route",
+        "categories": ["shuttle_route"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [-97.7472, 30.2688],
+            [-97.744, 30.2665],
+            [-97.74, 30.2645]
+          ]
+        },
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Placeholder route — overlay layer, drawn as a line, no pin.",
+        "order": 1
+      },
+      {
+        "id": "sample-street-closure-windowed",
+        "name": "Street Closure",
+        "categories": ["street_closure"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [-97.741, 30.265],
+              [-97.738, 30.265],
+              [-97.738, 30.266],
+              [-97.741, 30.266],
+              [-97.741, 30.265]
+            ]
+          ]
+        },
+        "activeFrom": "2027-03-16T18:00:00-05:00",
+        "activeTo": "2027-03-17T02:00:00-05:00",
+        "iconUrl": null,
+        "description": "Placeholder closure with a window — the app draws it only between activeFrom and activeTo.",
+        "order": 0
+      },
+      {
+        "id": "sample-street-closure-always-on",
+        "name": "Street Closure",
+        "categories": ["street_closure"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [-97.7475, 30.2675],
+              [-97.7455, 30.2675],
+              [-97.7455, 30.269],
+              [-97.7475, 30.269],
+              [-97.7475, 30.2675]
+            ]
+          ]
+        },
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Placeholder closure with no window — always on for the whole festival.",
+        "order": 1
+      }
+    ]
   }
 }

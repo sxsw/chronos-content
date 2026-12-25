@@ -2,7 +2,7 @@
 // here is what the phones get, including the behavior badges for the
 // pathological cases the validator only warns about.
 
-import {byOrderThenId, CTA_ALLOWLIST, HTTPS_URL_PATTERN} from './lib/rules.mjs'
+import {byOrderThenId, CTA_ALLOWLIST, HTTPS_URL_PATTERN, POI_OVERLAY_CATEGORIES} from './lib/rules.mjs'
 
 function escapeHtml(value) {
   return String(value)
@@ -60,7 +60,24 @@ function sponsorRow(sponsor, dropped) {
   return `<div class="${classes}">${escapeHtml(sponsor.name)}${badge}${restriction}</div>`
 }
 
+/** One POI row: enough to confirm a spreadsheet edit actually landed, not a map. */
+function poiRow(poi) {
+  const categories = Array.isArray(poi.categories) ? poi.categories.join(', ') : '—'
+  const isOverlay = Array.isArray(poi.categories) && poi.categories.some(c => POI_OVERLAY_CATEGORIES.includes(c))
+  const shape = poi.geometry?.type ?? '—'
+  const windowText =
+    poi.activeFrom || poi.activeTo ? `${poi.activeFrom ?? 'always'} → ${poi.activeTo ?? 'always'}` : 'always on'
+  const overlayBadge = isOverlay ? '<span class="badge">overlay — no pin</span>' : ''
+  return `<div class="poi">
+    <div><strong>${escapeHtml(poi.name)}</strong> <span class="poi-meta">${escapeHtml(poi.id)}</span></div>
+    <div class="poi-meta">${escapeHtml(categories)} &middot; ${escapeHtml(shape)} &middot; ${escapeHtml(String(poi.year))} &middot; ${escapeHtml(
+      Array.isArray(poi.scopes) ? poi.scopes.join('/') : '—',
+    )} &middot; ${escapeHtml(windowText)} ${overlayBadge}</div>
+  </div>`
+}
+
 export function renderPreview(document, warnings = []) {
+  const poiEntries = [...(document.pois?.entries ?? [])].sort(byOrderThenId)
   const clubhouseBanners = [...document.banners.clubhouse].sort(byOrderThenId)
   const loggedOutBanners = [...document.banners.loggedOut].sort(byOrderThenId)
   const commonBanners = [...document.banners.common].sort(byOrderThenId)
@@ -106,6 +123,8 @@ export function renderPreview(document, warnings = []) {
   .badge-warn { background: #fff3cd; }
   .badge-dead { background: #f8d7da; }
   .sponsor { padding: 8px 0; border-bottom: 1px solid #eee; }
+  .poi { padding: 8px 0; border-bottom: 1px solid #eee; font-size: 13px; }
+  .poi-meta { color: #666; font-size: 12px; }
   .sponsor.dropped { text-decoration: line-through; opacity: 0.5; }
   .warnings { font-size: 13px; color: #a00; }
   .no-warnings { font-size: 13px; color: #090; }
@@ -115,7 +134,7 @@ export function renderPreview(document, warnings = []) {
 <body>
   <header>
     <h1>Chronos content — revision ${document.revision}</h1>
-    <p>Published ${escapeHtml(document.updatedAt)} &middot; ${totalBanners} banner(s) &middot; ${sponsors.length} sponsor(s)</p>
+    <p>Published ${escapeHtml(document.updatedAt)} &middot; ${totalBanners} banner(s) &middot; ${sponsors.length} sponsor(s) &middot; ${poiEntries.length} POI(s)</p>
     ${warningsHtml}
   </header>
   <section>
@@ -134,6 +153,10 @@ export function renderPreview(document, warnings = []) {
     <h3>Major</h3>
     ${major.map(s => sponsorRow(s, false)).join('\n')}
     ${droppedSponsors.map(s => sponsorRow(s, true)).join('\n')}
+  </section>
+  <section>
+    <h2>Map POIs</h2>
+    ${poiEntries.length === 0 ? '<p>none</p>' : poiEntries.map(poiRow).join('\n')}
   </section>
 </body>
 </html>

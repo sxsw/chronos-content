@@ -54,5 +54,66 @@
         "badges": ["music"]
       }
     ]
+  },
+  "pois": {
+    "entries": [
+      {
+        "id": "first-aid-acc",
+        "name": "First Aid Station",
+        "categories": ["first_aid", "ems"],
+        "year": 2027,
+        "scopes": ["sxsw", "edu"],
+        "geometry": {"type": "Point", "coordinates": [-97.7391, 30.263]},
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": "https://example.com/first-aid-icon.png",
+        "description": null,
+        "order": 0
+      },
+      {
+        "id": "shuttle-route-acc-palmer",
+        "name": "Shuttle Route",
+        "categories": ["shuttle_route"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [-97.7389, 30.2648],
+            [-97.745, 30.263],
+            [-97.7547, 30.2594]
+          ]
+        },
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 0
+      },
+      {
+        "id": "street-closure-windowed",
+        "name": "Street Closure",
+        "categories": ["street_closure"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [-97.741, 30.265],
+              [-97.738, 30.265],
+              [-97.738, 30.266],
+              [-97.741, 30.266],
+              [-97.741, 30.265]
+            ]
+          ]
+        },
+        "activeFrom": "2027-03-16T18:00:00-05:00",
+        "activeTo": "2027-03-17T02:00:00-05:00",
+        "iconUrl": null,
+        "description": "Closed for the duration of the window.",
+        "order": 0
+      }
+    ]
   }
 }

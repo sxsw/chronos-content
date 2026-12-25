@@ -136,3 +136,69 @@ test('shows the warnings list when there are warnings', () => {
   const html = renderPreview(document, ['something is off'])
   assert.match(html, /something is off/)
 })
+
+test('a document with no pois section still renders', () => {
+  const html = renderPreview(document, [])
+  assert.match(html, /Map POIs/)
+})
+
+test('renders a POI row with its categories, shape and window', () => {
+  const html = renderPreview(
+    {
+      ...document,
+      pois: {
+        entries: [
+          {
+            id: 'street-closure-1',
+            name: 'Street Closure',
+            categories: ['street_closure'],
+            year: 2027,
+            scopes: ['sxsw'],
+            geometry: {type: 'Polygon', coordinates: [[[-97.741, 30.265], [-97.738, 30.265], [-97.738, 30.266], [-97.741, 30.265]]]},
+            activeFrom: '2027-03-16T18:00:00-05:00',
+            activeTo: '2027-03-17T02:00:00-05:00',
+            iconUrl: null,
+            description: null,
+            order: 0,
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      },
+    },
+    [],
+  )
+  assert.match(html, /Street Closure/)
+  assert.match(html, /street_closure/)
+  assert.match(html, /Polygon/)
+  assert.match(html, /2027-03-16T18:00:00-05:00/)
+  assert.match(html, /overlay — no pin/)
+})
+
+test('an always-on POI renders as "always on"', () => {
+  const html = renderPreview(
+    {
+      ...document,
+      pois: {
+        entries: [
+          {
+            id: 'first-aid-1',
+            name: 'First Aid Station',
+            categories: ['first_aid'],
+            year: 2027,
+            scopes: ['sxsw', 'edu'],
+            geometry: {type: 'Point', coordinates: [-97.7391, 30.263]},
+            activeFrom: null,
+            activeTo: null,
+            iconUrl: null,
+            description: null,
+            order: 0,
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      },
+    },
+    [],
+  )
+  assert.match(html, /always on/)
+  assert.match(html, /sxsw\/edu/)
+})
