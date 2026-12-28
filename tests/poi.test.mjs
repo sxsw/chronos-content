@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {POI_CATEGORIES, validateDocument} from '../scripts/lib/rules.mjs'
+import {POI_CATEGORIES, SEED_ID_PREFIX, validateDocument} from '../scripts/lib/rules.mjs'
 
 const TESTS_DIR = dirname(fileURLToPath(import.meta.url))
 const FIXTURES = join(TESTS_DIR, 'fixtures')
@@ -270,6 +270,15 @@ test('a POI id shares the pattern the other sections use', () => {
   assert.ok(errorsFor([poi({id: 'First Aid'})]).some(e => e.includes('id must be a non-empty string')))
 })
 
+test('an id using the reserved sample- prefix is an error — seed rows must never reach the published document', () => {
+  const errors = errorsFor([poi({id: `${SEED_ID_PREFIX}first-aid`})])
+  assert.ok(errors.some(e => e.includes('reserved') && e.includes(SEED_ID_PREFIX)), errors.join('; '))
+})
+
+test('an id that merely contains, but does not start with, "sample-" is fine', () => {
+  assert.deepEqual(errorsFor([poi({id: 'first-aid-sample-site'})]), [])
+})
+
 test('an iconUrl can be an asset: reference', () => {
   assert.deepEqual(errorsFor([poi({iconUrl: 'asset:passes-2027.png'})]), [])
 })
@@ -323,6 +332,18 @@ test('the committed content.json has no validation errors', () => {
   const content = JSON.parse(readFileSync(join(REPO_ROOT, 'content.json'), 'utf8'))
   const {errors} = validateDocument(content, {assetsDir: join(REPO_ROOT, 'images-staging')})
   assert.deepEqual(errors, [])
+})
+
+test('the committed content.json ships pois.entries empty, by design, not absent', () => {
+  // publish.yml runs on every push to main, so merging this file publishes it to
+  // gh-pages straight away. Placeholder rows at real Austin coordinates would read
+  // as real first aid stations, EMS posts etc. on the map — a safety defect, not a
+  // data-quality nit. The empty array (not an absent section) is what proves the
+  // `pois` contract is wired through publish/validate correctly while carrying no
+  // invented locations; example rows live only in tests/fixtures/.
+  const content = JSON.parse(readFileSync(join(REPO_ROOT, 'content.json'), 'utf8'))
+  assert.ok('pois' in content, 'pois must be present, not absent')
+  assert.deepEqual(content.pois, {entries: []})
 })
 
 // --- multiple findings in one run ----------------------------------------

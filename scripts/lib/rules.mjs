@@ -161,6 +161,13 @@ const POI_FIELDS = ['id', 'name', 'categories', 'year', 'scopes', 'latitude', 'l
 export const MIN_POI_YEAR = 2000
 export const MAX_POI_YEAR = 2100
 
+/**
+ * The prefix every placeholder/seed POI id uses. Reserved: an id starting with this
+ * is a hard error, so seed data cannot come back into the published document by
+ * copy-paste. Test fixtures with example rows must use a different prefix.
+ */
+export const SEED_ID_PREFIX = 'sample-'
+
 function inBounds(lon, lat) {
   return lon >= AUSTIN_BOUNDS.minLon && lon <= AUSTIN_BOUNDS.maxLon && lat >= AUSTIN_BOUNDS.minLat && lat <= AUSTIN_BOUNDS.maxLat
 }
@@ -270,6 +277,15 @@ function validatePoi(item, index, assetsDir, seenIds, errors, warnings) {
     errors.push(`${label}: duplicate id "${id}" within pois.entries`)
   } else {
     seenIds.add(id)
+  }
+
+  // publish.yml runs on every push to main, so merging straight into content.json
+  // publishes it to gh-pages — a placeholder row at a real Austin location (a fake
+  // "First Aid Station") would read as a real one on the map. Seed/example rows
+  // belong in a test fixture, never in the published document, and this makes that
+  // unrepeatable rather than a convention someone has to remember.
+  if (typeof id === 'string' && id.startsWith(SEED_ID_PREFIX)) {
+    errors.push(`${label}: id "${id}" uses the reserved "${SEED_ID_PREFIX}" prefix — placeholder/seed rows must live in a test fixture, never in the published document`)
   }
 
   const named = `${label} (${typeof id === 'string' ? id : '?'})`

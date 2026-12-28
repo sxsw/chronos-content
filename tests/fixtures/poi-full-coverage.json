@@ -4,7 +4,7 @@
   "pois": {
     "entries": [
       {
-        "id": "coverage-food",
+        "id": "example-food-court-acc",
         "name": "Food Court",
         "categories": ["food"],
         "year": 2027,
@@ -18,11 +18,39 @@
         "order": 0
       },
       {
-        "id": "coverage-info-desk",
+        "id": "example-food-court-palmer",
+        "name": "Food Truck Court",
+        "categories": ["food"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2588,
+        "longitude": -97.7549,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 1
+      },
+      {
+        "id": "example-food-court-republic",
+        "name": "Food Court",
+        "categories": ["food"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2683,
+        "longitude": -97.7468,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 2
+      },
+      {
+        "id": "example-info-desk-acc-main",
         "name": "Information Desk",
         "categories": ["info_desk"],
         "year": 2027,
-        "scopes": ["sxsw"],
+        "scopes": ["sxsw", "edu"],
         "latitude": 30.2636,
         "longitude": -97.7397,
         "activeFrom": null,
@@ -32,7 +60,35 @@
         "order": 0
       },
       {
-        "id": "coverage-ems",
+        "id": "example-info-desk-acc-east",
+        "name": "Information Desk",
+        "categories": ["info_desk"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2644,
+        "longitude": -97.7385,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 1
+      },
+      {
+        "id": "example-info-desk-palmer",
+        "name": "Information Desk",
+        "categories": ["info_desk"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2585,
+        "longitude": -97.7556,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 2
+      },
+      {
+        "id": "example-ems-acc",
         "name": "EMS Post",
         "categories": ["ems"],
         "year": 2027,
@@ -46,11 +102,25 @@
         "order": 0
       },
       {
-        "id": "coverage-first-aid",
+        "id": "example-ems-palmer",
+        "name": "EMS Post",
+        "categories": ["ems"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.259,
+        "longitude": -97.7558,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 1
+      },
+      {
+        "id": "example-first-aid-acc",
         "name": "First Aid Station",
         "categories": ["first_aid"],
         "year": 2027,
-        "scopes": ["sxsw"],
+        "scopes": ["sxsw", "edu"],
         "latitude": 30.263,
         "longitude": -97.7391,
         "activeFrom": null,
@@ -60,7 +130,35 @@
         "order": 0
       },
       {
-        "id": "coverage-police",
+        "id": "example-first-aid-palmer",
+        "name": "First Aid Station",
+        "categories": ["first_aid"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2581,
+        "longitude": -97.7552,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 1
+      },
+      {
+        "id": "example-first-aid-republic",
+        "name": "First Aid Station",
+        "categories": ["first_aid"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2679,
+        "longitude": -97.747,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 2
+      },
+      {
+        "id": "example-police-acc",
         "name": "Police Post",
         "categories": ["police"],
         "year": 2027,
@@ -74,11 +172,25 @@
         "order": 0
       },
       {
-        "id": "coverage-accessibility-desk",
+        "id": "example-police-republic",
+        "name": "Police Post",
+        "categories": ["police"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2686,
+        "longitude": -97.7466,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 1
+      },
+      {
+        "id": "example-accessibility-desk-acc",
         "name": "Accessibility Desk",
         "categories": ["accessibility_desk"],
         "year": 2027,
-        "scopes": ["sxsw"],
+        "scopes": ["sxsw", "edu"],
         "latitude": 30.2638,
         "longitude": -97.7394,
         "activeFrom": null,
@@ -88,18 +200,46 @@
         "order": 0
       },
       {
-        "id": "coverage-street-closure",
+        "id": "example-accessibility-desk-palmer",
+        "name": "Accessibility Desk",
+        "categories": ["accessibility_desk"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2587,
+        "longitude": -97.7553,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 1
+      },
+      {
+        "id": "example-street-closure-windowed",
         "name": "Street Closure",
         "categories": ["street_closure"],
         "year": 2027,
         "scopes": ["sxsw"],
         "latitude": 30.2655,
         "longitude": -97.7395,
+        "activeFrom": "2027-03-16T18:00:00-05:00",
+        "activeTo": "2027-03-17T02:00:00-05:00",
+        "iconUrl": null,
+        "description": "Example closure with a window — the app draws it only between activeFrom and activeTo.",
+        "order": 0
+      },
+      {
+        "id": "example-street-closure-always-on",
+        "name": "Street Closure",
+        "categories": ["street_closure"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2682,
+        "longitude": -97.7465,
         "activeFrom": null,
         "activeTo": null,
         "iconUrl": null,
-        "description": null,
-        "order": 0
+        "description": "Example closure with no window — always on for the whole festival.",
+        "order": 1
       }
     ]
   }
