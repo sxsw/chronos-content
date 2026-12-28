@@ -298,15 +298,31 @@ test('a non-numeric order is an error', () => {
 // --- always-empty layers --------------------------------------------------
 
 test('a category with no records for the current year warns (an always-empty layer)', () => {
+  // poi() defaults to categories: ['first_aid'], so every other category is empty.
   const warnings = warningsFor([poi()])
-  assert.ok(warnings.some(w => w.includes('category "food" has no entries for 2027')), warnings.join('; '))
+  assert.ok(
+    warnings.some(w => w.includes('always-empty layer') && w.includes('"food"') && w.includes('for 2027')),
+    warnings.join('; '),
+  )
+  // "first_aid" has a row and must not appear among the empty categories listed.
+  assert.ok(!warnings.some(w => w.includes('"first_aid"')), warnings.join('; '))
 })
 
-test('an explicitly empty pois.entries array warns for every category, not just the ones with no rows', () => {
+test('every category with no records is collapsed into a single warning, not one per category', () => {
+  // With 13 categories, one warning per empty category would drown out everything
+  // else in a wall of near-identical lines — this must stay one combined warning.
+  const warnings = warningsFor([poi()])
+  const alwaysEmptyWarnings = warnings.filter(w => w.includes('always-empty layer'))
+  assert.equal(alwaysEmptyWarnings.length, 1, warnings.join('; '))
+})
+
+test('an explicitly empty pois.entries array warns about every category, not just the ones with no rows', () => {
   // Copilot finding: removing the last POI must not silently skip the always-empty check.
   const {warnings} = validateDocument(docWith([]), {assetsDir: FIXTURES})
+  const alwaysEmptyWarnings = warnings.filter(w => w.includes('always-empty layer'))
+  assert.equal(alwaysEmptyWarnings.length, 1, warnings.join('; '))
   for (const category of POI_CATEGORIES) {
-    assert.ok(warnings.some(w => w.includes(`category "${category}" has no entries`)), warnings.join('; '))
+    assert.ok(alwaysEmptyWarnings[0].includes(`"${category}"`), alwaysEmptyWarnings[0])
   }
 })
 

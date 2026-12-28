@@ -24,9 +24,9 @@ Phones pick up a successful publish within about 10 minutes (GitHub Pages' CDN c
 
 ## Map POI layers (`pois`)
 
-`pois.entries` is the list of places the app draws on the map that the schedule API can't tell it about: food, information desks, safety posts, and street closures. It's the spreadsheet SXSW provides by hand — **name, type, lat, long** (four flat columns; "log" in the plan is a typo for "long") — turned into JSON.
+`pois.entries` is the list of places the app draws on the map that the schedule API can't tell it about: food, wayfinding, amenities, safety, and street closures. It's the spreadsheet SXSW provides by hand — **name, type, lat, long** (four flat columns; "log" in the plan is a typo for "long") — turned into JSON. The category list was checked against SCHED-4903 (Maps — Icons and Markers), whose delivered icon artwork needs a pin for every key below.
 
-Merch and Activations are **not** here: SXSW routes those through the schedule API's `event_type` field, so a row for them here would risk two pins for the same thing with no rule for which wins. Shuttles are **not** here either: Brandon routes them through a separate API, still marked "TBD". This contract is places only — points, nothing else.
+**`merch` and `shuttle_stop` are deliberately not here, and should stay that way.** SXSW routes Merch (and Activations) through the schedule API's `event_type` field, and Shuttles through a separate API Brandon marked "TBD". Carrying either here too would invite SXSW to enter the same place twice — once in this spreadsheet, once via the schedule or shuttle feed — with no rule for which pin wins. If you're tempted to add either back because an icon exists for it, don't: the icon belongs to a different data source, not this one.
 
 **`content.json` ships `"pois": {"entries": []}` — empty, on purpose, not absent.** The `publish.yml` workflow runs on every push to `main`, so merging a change to `content.json` publishes it to `gh-pages` immediately, with no separate "are you sure" step. A placeholder row at a real Austin location (a fake "First Aid Station" at coordinates nobody staffs) would look exactly like a real one on the map — that's a safety defect, not a data-quality nit, so no example data lives here. The empty array, rather than an absent section, is what proves the `pois` contract is wired through publish/validate correctly while carrying no invented locations. The example rows that used to be placeholders live in [`tests/fixtures/poi-full-coverage.json`](tests/fixtures/poi-full-coverage.json) instead, one id per `example-` prefix, where validation and publish-round-trip tests exercise them without any risk of shipping. **Any POI `id` starting with `sample-` is a hard validation error**, specifically so a seed row can't come back into `content.json` by copy-paste.
 
@@ -57,13 +57,21 @@ Every row looks like this:
   | --- | --- |
   | `food` | food courts, food truck courts |
   | `info_desk` | information desks |
+  | `registration` | registration / badge pickup |
+  | `restroom` | restrooms |
+  | `atm` | ATMs |
+  | `lost_found` | lost & found |
   | `ems` | EMS posts |
   | `first_aid` | first aid stations |
   | `police` | police posts |
-  | `accessibility_desk` | accessibility desks |
+  | `accessibility_desk` | accessibility desks — a staffed service point |
+  | `accessible_entrance` | an accessible entrance — a door in a building, not a service point |
+  | `safety_hazard` | a hazard (e.g. a closed-off construction zone), distinct from the staffed safety services above |
   | `street_closure` | a closed street or block |
 
-  The app groups the four safety keys (`ems`, `first_aid`, `police`, `accessibility_desk`) under one **Safety** toggle. They stay separate here because they're separate icons and because an accessibility desk isn't an emergency service — grouping is something the app can do, un-grouping is not.
+  **`accessibility_desk` and `accessible_entrance` are two different pins, kept deliberately separate.** A desk is a staffed service point; an entrance is a door in a building. An attendee in a wheelchair needs the door, not the desk, and the two are rarely in the same place — collapsing them into one key would lose that distinction.
+
+  The app groups the four safety-service keys (`ems`, `first_aid`, `police`, `accessibility_desk`), plus `accessible_entrance` and `safety_hazard`, under one **Safety** toggle; `info_desk`, `registration` and `lost_found` under **Info**; and `restroom`/`atm` under **Amenities** (see `POI_CATEGORY_GROUPS`). They stay separate keys here regardless of how the app groups them for display — grouping is something the app can do, un-grouping is not.
 
 - **`year`** — the festival year this row belongs to. Layers reset annually: when you load the 2028 spreadsheet, the new rows say `2028`. The app shows the newest year only, so last year's rows go quiet on their own (the validator warns about them so you know they're dead weight and can delete them).
 - **`scopes`** — `["sxsw"]`, `["edu"]`, or `["sxsw", "edu"]` for a place that serves both. There is no default and no inferring: SXSW and SXSW EDU share many locations but not all, and nothing else in the data tells them apart, so every row says which festival(s) it's for.
@@ -73,7 +81,7 @@ Every row looks like this:
 - **`description`** — an optional line of text for the callout, or `null`.
 - **`order`** — orders rows within a category, lowest first. Ties break on `id`.
 
-A category with no rows for the current year — including every category at once, when `pois.entries` is emptied out entirely — is a layer the app can only ever draw empty, so the validator warns about each one. That's expected and non-fatal before SXSW delivers the real spreadsheet; it isn't a CI failure, because an empty category is the normal state until then. If a layer is genuinely not happening this year, that warning is the record of the decision.
+A category with no rows for the current year — including every category at once, which is the live state of `content.json` right now — is a layer the app can only ever draw empty, so the validator warns about it. That's expected and non-fatal before SXSW delivers the real spreadsheet; it isn't a CI failure, because an empty category is the normal state until then. With 13 categories, this is collapsed into **one** warning listing every empty category, not one warning per category, so it stays readable instead of drowning out the other warnings in a wall of near-identical lines.
 
 ## Never hand-edit `gh-pages`
 

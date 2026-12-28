@@ -117,23 +117,44 @@ export const RECOGNIZED_BADGE_NAMES = ['platinum', 'edu', 'innovation', 'film & 
  * emergency service — the app can still group all four under one "Safety" toggle
  * from {@link POI_CATEGORY_GROUPS}, which is a display concern, whereas collapsing
  * them here would throw away a distinction the spreadsheet cannot get back.
+ *
+ * `accessibility_desk` and `accessible_entrance` are both kept, and are not the same
+ * thing: a desk is a staffed service point, an entrance is a door in a building. An
+ * attendee in a wheelchair needs the door, not the desk, and they are different pins
+ * in different places on the map — checked against SCHED-4903 (Maps — Icons and
+ * Markers), whose delivered icon set needs both.
  */
-export const POI_CATEGORIES = ['food', 'info_desk', 'ems', 'first_aid', 'police', 'accessibility_desk', 'street_closure']
+export const POI_CATEGORIES = [
+  'food',
+  'info_desk',
+  'registration',
+  'restroom',
+  'atm',
+  'lost_found',
+  'ems',
+  'first_aid',
+  'police',
+  'accessibility_desk',
+  'accessible_entrance',
+  'safety_hazard',
+  'street_closure',
+]
 
 /**
  * Only the categories chronos-content actually owns data for (Brandon Sammons, the
  * data owner, on SCHED-4711, 16 Dec): Food, Info, Safety and Closures, from a
- * hand-filled spreadsheet of name/type/lat/long. `merch` and `activation` are
- * deliberately not here — SXSW routes Merch and Activations through the schedule
- * API's `event_type` field, and carrying them here too would invite an activation to
- * be entered in a spreadsheet while the same pin also arrives from the schedule, with
- * no rule for which wins. Shuttles are routed through their own API, marked "TBD",
- * so they are not here either.
+ * hand-filled spreadsheet of name/type/lat/long — widened to cover every pin
+ * SCHED-4903's delivered icon set needs. `merch` and `shuttle_stop` are
+ * deliberately not here, and should not be added back: SXSW routes Merch (and
+ * Activations) through the schedule API's `event_type` field, and Shuttles through
+ * a separate API Brandon marked "TBD". Carrying either here would invite two
+ * sources for one pin with no rule for which wins.
  */
 export const POI_CATEGORY_GROUPS = {
   food: ['food'],
-  info: ['info_desk'],
-  safety: ['ems', 'first_aid', 'police', 'accessibility_desk'],
+  info: ['info_desk', 'registration', 'lost_found'],
+  amenities: ['restroom', 'atm'],
+  safety: ['ems', 'first_aid', 'police', 'accessibility_desk', 'accessible_entrance', 'safety_hazard'],
   closures: ['street_closure'],
 }
 
@@ -395,6 +416,11 @@ function validatePois(poisField, assetsDir, errors, warnings) {
   // where every category is empty at once. An absent `pois` section entirely is a
   // different, silent case (a document predating this contract) and returns above
   // without reaching here.
+  //
+  // Collapsed into one warning rather than one per category: with 13 categories (and
+  // more likely than not to grow), a run where most or all of them are empty — the
+  // normal state before SXSW delivers the spreadsheet — would otherwise drown out
+  // every other warning in a wall of near-identical lines.
   const live = new Set()
   if (currentYear !== null) {
     for (const item of entries) {
@@ -402,11 +428,14 @@ function validatePois(poisField, assetsDir, errors, warnings) {
       for (const category of item.categories) live.add(category)
     }
   }
-  for (const category of POI_CATEGORIES) {
-    if (!live.has(category)) {
-      const yearText = currentYear !== null ? currentYear : 'any year'
-      warnings.push(`pois: category "${category}" has no entries for ${yearText} — the app would render an always-empty layer`)
-    }
+  const emptyCategories = POI_CATEGORIES.filter(category => !live.has(category))
+  if (emptyCategories.length > 0) {
+    const yearText = currentYear !== null ? currentYear : 'any year'
+    const plural = emptyCategories.length !== 1
+    const list = emptyCategories.map(category => `"${category}"`).join(', ')
+    warnings.push(
+      `pois: ${emptyCategories.length} categor${plural ? 'ies' : 'y'} ${plural ? 'have' : 'has'} no entries for ${yearText} — the app would render ${plural ? 'each' : 'it'} as an always-empty layer: ${list}`,
+    )
   }
 
   return entries
