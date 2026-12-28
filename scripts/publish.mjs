@@ -18,7 +18,7 @@ export const PUBLIC_BASE_URL = 'https://raw.githubusercontent.com/sxsw/chronos-c
 
 const BANNER_FIELDS = ['id', 'title', 'description', 'backgroundColor', 'imageUrl', 'ctaUrl', 'order']
 const SPONSOR_FIELDS = ['id', 'name', 'logoUrl', 'linkUrl', 'order', 'badges']
-const POI_FIELDS = ['id', 'name', 'categories', 'year', 'scopes', 'geometry', 'activeFrom', 'activeTo', 'iconUrl', 'description', 'order']
+const POI_FIELDS = ['id', 'name', 'categories', 'year', 'scopes', 'latitude', 'longitude', 'activeFrom', 'activeTo', 'iconUrl', 'description', 'order']
 
 /** `pois` is optional in a draft — a document written before the POI contract still publishes. */
 function draftPoiEntries(draft) {

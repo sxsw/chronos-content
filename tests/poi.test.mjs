@@ -25,7 +25,8 @@ function poi(overrides = {}) {
     categories: ['first_aid'],
     year: 2027,
     scopes: ['sxsw'],
-    geometry: {type: 'Point', coordinates: [-97.7391, 30.263]},
+    latitude: 30.263,
+    longitude: -97.7391,
     activeFrom: null,
     activeTo: null,
     iconUrl: null,
@@ -43,7 +44,7 @@ function warningsFor(entries) {
   return validateDocument(docWith(entries), {assetsDir: FIXTURES}).warnings
 }
 
-test('a well-formed point POI validates clean', () => {
+test('a well-formed POI validates clean', () => {
   assert.deepEqual(errorsFor([poi()]), [])
 })
 
@@ -61,6 +62,13 @@ test('pois is an accepted top-level field', () => {
 
 test('an unknown field on a POI is an error', () => {
   assert.ok(errorsFor([poi({type: 'Food Truck'})]).some(e => e.includes('unknown field "type"')))
+})
+
+test('geometry is no longer an accepted field — this contract is flat lat/long only', () => {
+  const doc = docWith([poi()])
+  doc.pois.entries[0].geometry = {type: 'Point', coordinates: [-97.7391, 30.263]}
+  const {errors} = validateDocument(doc, {assetsDir: FIXTURES})
+  assert.ok(errors.some(e => e.includes('unknown field "geometry"')))
 })
 
 test('an unknown key under pois is an error', () => {
@@ -94,25 +102,16 @@ test('a repeated category is an error', () => {
   assert.ok(errorsFor([poi({categories: ['food', 'food']})]).some(e => e.includes('lists "food" twice')))
 })
 
+test('merch, activation and the shuttle keys are no longer accepted — chronos-content does not own that data', () => {
+  for (const category of ['merch', 'activation', 'shuttle_stop', 'shuttle_route']) {
+    const errors = errorsFor([poi({categories: [category]})])
+    assert.ok(errors.some(e => e.includes('unknown key')), `${category} should be rejected: ${errors.join('; ')}`)
+  }
+})
+
 test('every documented category key is accepted', () => {
   for (const category of POI_CATEGORIES) {
-    const geometry =
-      category === 'street_closure'
-        ? {
-            type: 'Polygon',
-            coordinates: [
-              [
-                [-97.741, 30.265],
-                [-97.738, 30.265],
-                [-97.738, 30.266],
-                [-97.741, 30.265],
-              ],
-            ],
-          }
-        : category === 'shuttle_route'
-          ? {type: 'LineString', coordinates: [[-97.7389, 30.2648], [-97.745, 30.263]]}
-          : {type: 'Point', coordinates: [-97.7391, 30.263]}
-    const errors = errorsFor([poi({categories: [category], geometry})])
+    const errors = errorsFor([poi({categories: [category]})])
     assert.deepEqual(errors, [], `category ${category} should validate: ${errors.join('; ')}`)
   }
 })
@@ -143,103 +142,45 @@ test('an entry from an older year warns that it will not render', () => {
   assert.ok(warnings.some(w => w.includes('older than 2027')))
 })
 
-// --- geometry -------------------------------------------------------------
+// --- latitude / longitude --------------------------------------------------
 
-test('a missing geometry is an error', () => {
-  assert.ok(errorsFor([poi({geometry: undefined})]).some(e => e.includes('geometry must be an object')))
+test('a missing latitude or longitude is an error', () => {
+  assert.ok(errorsFor([poi({latitude: undefined})]).some(e => e.includes('latitude must be a finite number')))
+  assert.ok(errorsFor([poi({longitude: undefined})]).some(e => e.includes('longitude must be a finite number')))
 })
 
-test('an unknown geometry type is an error', () => {
-  assert.ok(
-    errorsFor([poi({geometry: {type: 'MultiPoint', coordinates: []}})]).some(e => e.includes('geometry.type must be one of')),
-  )
-})
-
-test('a coordinate pair that is not two numbers is an error', () => {
-  assert.ok(errorsFor([poi({geometry: {type: 'Point', coordinates: [-97.7391]}})]).some(e => e.includes('must be a [longitude, latitude] pair')))
-  assert.ok(errorsFor([poi({geometry: {type: 'Point', coordinates: ['-97.7391', '30.263']}})]).some(e => e.includes('pair of two finite numbers')))
+test('a non-numeric latitude or longitude is an error', () => {
+  assert.ok(errorsFor([poi({latitude: '30.263'})]).some(e => e.includes('latitude must be a finite number')))
+  assert.ok(errorsFor([poi({longitude: '-97.7391'})]).some(e => e.includes('longitude must be a finite number')))
 })
 
 test('a swapped latitude/longitude pair is caught by name', () => {
-  // Austin written in spreadsheet order: [lat, lon] instead of GeoJSON's [lon, lat].
-  const errors = errorsFor([poi({geometry: {type: 'Point', coordinates: [30.263, -97.7391]}})])
-  assert.ok(errors.some(e => e.includes('the wrong way round')), errors.join('; '))
+  // Austin's latitude (~30.26) reads as a plausible longitude and vice versa.
+  const errors = errorsFor([poi({latitude: -97.7391, longitude: 30.263})])
+  assert.ok(errors.some(e => e.includes('swapped')), errors.join('; '))
 })
 
-test('a coordinate outside Austin but with a legal latitude is reported as out of bounds', () => {
-  const errors = errorsFor([poi({geometry: {type: 'Point', coordinates: [-74.006, 40.7128]}})])
+test('a latitude outside -90..90 is reported as a likely swap', () => {
+  const errors = errorsFor([poi({latitude: -97.7391, longitude: 30.263})])
+  assert.ok(errors.some(e => e.includes('outside -90..90')), errors.join('; '))
+})
+
+test('a coordinate outside Austin but with legal ranges is reported as out of bounds', () => {
+  const errors = errorsFor([poi({latitude: 40.7128, longitude: -74.006})])
   assert.ok(errors.some(e => e.includes('outside the Austin bounds')), errors.join('; '))
 })
 
-test('a LineString needs at least two positions', () => {
-  const errors = errorsFor([poi({categories: ['shuttle_route'], geometry: {type: 'LineString', coordinates: [[-97.7389, 30.2648]]}})])
-  assert.ok(errors.some(e => e.includes('at least 2 positions')))
+test('a coordinate outside Austin is a hard error, not a warning', () => {
+  const {errors, warnings} = validateDocument(docWith([poi({latitude: 40.7128, longitude: -74.006})]), {assetsDir: FIXTURES})
+  assert.ok(errors.length > 0)
+  assert.ok(!warnings.some(w => w.includes('Austin')))
 })
 
-test('a Polygon ring must be closed', () => {
-  const errors = errorsFor([
-    poi({
-      categories: ['street_closure'],
-      geometry: {
-        type: 'Polygon',
-        coordinates: [
-          [
-            [-97.741, 30.265],
-            [-97.738, 30.265],
-            [-97.738, 30.266],
-            [-97.7415, 30.2655],
-          ],
-        ],
-      },
-    }),
-  ])
-  assert.ok(errors.some(e => e.includes('is not closed')), errors.join('; '))
-})
+// --- no geometry types any more --------------------------------------------
 
-test('a Polygon ring needs at least four positions', () => {
-  const errors = errorsFor([
-    poi({
-      categories: ['street_closure'],
-      geometry: {type: 'Polygon', coordinates: [[[-97.741, 30.265], [-97.738, 30.265], [-97.741, 30.265]]]},
-    }),
-  ])
-  assert.ok(errors.some(e => e.includes('closed ring of at least 4 positions')))
-})
-
-// --- overlay vs icon ------------------------------------------------------
-
-test('an overlay category with a Point geometry is an error', () => {
-  const errors = errorsFor([poi({categories: ['street_closure']})])
-  assert.ok(errors.some(e => e.includes('is an overlay layer and needs a LineString or Polygon')), errors.join('; '))
-})
-
-test('a shuttle route with a Point geometry is an error, a shuttle stop with one is fine', () => {
-  assert.ok(errorsFor([poi({categories: ['shuttle_route']})]).some(e => e.includes('overlay layer')))
-  assert.deepEqual(errorsFor([poi({categories: ['shuttle_stop']})]), [])
-})
-
-test('an icon category with a Polygon geometry is an error', () => {
-  const errors = errorsFor([
-    poi({
-      categories: ['food'],
-      geometry: {
-        type: 'Polygon',
-        coordinates: [
-          [
-            [-97.741, 30.265],
-            [-97.738, 30.265],
-            [-97.738, 30.266],
-            [-97.741, 30.265],
-          ],
-        ],
-      },
-    }),
-  ])
-  assert.ok(errors.some(e => e.includes('draws an icon and needs a Point geometry')), errors.join('; '))
-})
-
-test('mixing an overlay and an icon category cannot validate, whichever geometry is used', () => {
-  assert.ok(errorsFor([poi({categories: ['food', 'street_closure']})]).length > 0)
+test('this contract is points only — there is no overlay-vs-icon distinction left to enforce', () => {
+  // street_closure, like every other category, is a flat lat/long row now.
+  assert.deepEqual(errorsFor([poi({categories: ['street_closure']})]), [])
 })
 
 // --- time windows ---------------------------------------------------------
@@ -252,17 +193,6 @@ test('a well-formed window validates', () => {
   const errors = errorsFor([
     poi({
       categories: ['street_closure'],
-      geometry: {
-        type: 'Polygon',
-        coordinates: [
-          [
-            [-97.741, 30.265],
-            [-97.738, 30.265],
-            [-97.738, 30.266],
-            [-97.741, 30.265],
-          ],
-        ],
-      },
       activeFrom: '2027-03-16T18:00:00-05:00',
       activeTo: '2027-03-17T02:00:00-05:00',
     }),
@@ -289,6 +219,17 @@ test('a nonsense timestamp is an error', () => {
   assert.ok(errorsFor([poi({activeFrom: 'Friday night'})]).some(e => e.includes('explicit offset')))
 })
 
+test('an impossible calendar date is an error, even though Date.parse would normalize it', () => {
+  // 2027 is not a leap year: Feb 29 does not exist and Date.parse silently rolls it to March 1.
+  const errors = errorsFor([poi({activeFrom: '2027-02-29T18:00:00-05:00'})])
+  assert.ok(errors.some(e => e.includes('real calendar date')), errors.join('; '))
+})
+
+test('February 31st is an error', () => {
+  const errors = errorsFor([poi({activeFrom: '2027-02-31T18:00:00-05:00'})])
+  assert.ok(errors.some(e => e.includes('real calendar date')), errors.join('; '))
+})
+
 test('a half-open window (one end only) is valid', () => {
   assert.deepEqual(errorsFor([poi({activeFrom: '2027-03-16T18:00:00-05:00'})]), [])
   assert.deepEqual(errorsFor([poi({activeTo: '2027-03-17T02:00:00-05:00'})]), [])
@@ -297,6 +238,26 @@ test('a half-open window (one end only) is valid', () => {
 test('a window in the wrong festival year warns', () => {
   const warnings = warningsFor([poi({year: 2027, activeFrom: '2024-03-16T18:00:00-05:00'})])
   assert.ok(warnings.some(w => w.includes('falls in 2024 but year is 2027')), warnings.join('; '))
+})
+
+test('an adjacent-year window (entirely in the previous or next calendar year) still warns', () => {
+  // A 2027 entry whose window sits entirely in March 2026 is never active during its
+  // intended festival — this must not be excused as a UTC/offset edge case.
+  const warningsPrev = warningsFor([
+    poi({year: 2027, activeFrom: '2026-03-16T18:00:00-05:00', activeTo: '2026-03-17T02:00:00-05:00'}),
+  ])
+  assert.ok(warningsPrev.some(w => w.includes('falls in 2026 but year is 2027')), warningsPrev.join('; '))
+
+  const warningsNext = warningsFor([
+    poi({year: 2027, activeFrom: '2028-03-16T18:00:00-05:00', activeTo: '2028-03-17T02:00:00-05:00'}),
+  ])
+  assert.ok(warningsNext.some(w => w.includes('falls in 2028 but year is 2027')), warningsNext.join('; '))
+})
+
+test('a New Year window written in the entry\'s own year does not warn, even though UTC would shift its date', () => {
+  // Comparing the literal written year (not a UTC-converted one) means no ±1 fudge is needed.
+  const warnings = warningsFor([poi({year: 2026, activeFrom: '2026-12-31T20:00:00-05:00'})])
+  assert.ok(!warnings.some(w => w.includes('falls in')), warnings.join('; '))
 })
 
 // --- ids, icons, order ----------------------------------------------------
@@ -321,17 +282,6 @@ test('a non-https iconUrl is an error', () => {
   assert.ok(errorsFor([poi({iconUrl: 'http://example.com/icon.png'})]).some(e => e.includes('iconUrl')))
 })
 
-test('an iconUrl on an overlay-only entry warns that it is ignored', () => {
-  const warnings = warningsFor([
-    poi({
-      categories: ['shuttle_route'],
-      geometry: {type: 'LineString', coordinates: [[-97.7389, 30.2648], [-97.745, 30.263]]},
-      iconUrl: 'asset:passes-2027.png',
-    }),
-  ])
-  assert.ok(warnings.some(w => w.includes('overlays draw no glyph')), warnings.join('; '))
-})
-
 test('a non-numeric order is an error', () => {
   assert.ok(errorsFor([poi({order: 'first'})]).some(e => e.includes('order must be a finite number')))
 })
@@ -343,11 +293,36 @@ test('a category with no records for the current year warns (an always-empty lay
   assert.ok(warnings.some(w => w.includes('category "food" has no entries for 2027')), warnings.join('; '))
 })
 
-test('the committed content.json seeds every category — no always-empty layer', () => {
-  const content = JSON.parse(readFileSync(join(REPO_ROOT, 'content.json'), 'utf8'))
-  const {errors, warnings} = validateDocument(content, {assetsDir: join(REPO_ROOT, 'images-staging')})
+test('an explicitly empty pois.entries array warns for every category, not just the ones with no rows', () => {
+  // Copilot finding: removing the last POI must not silently skip the always-empty check.
+  const {warnings} = validateDocument(docWith([]), {assetsDir: FIXTURES})
+  for (const category of POI_CATEGORIES) {
+    assert.ok(warnings.some(w => w.includes(`category "${category}" has no entries`)), warnings.join('; '))
+  }
+})
+
+test('an absent pois section (no section at all) does not warn — that is a document predating this contract', () => {
+  const {warnings} = validateDocument(
+    {banners: {clubhouse: [], loggedOut: [], common: []}, sponsors: {masterSponsors: [], majorSponsors: []}},
+    {assetsDir: FIXTURES},
+  )
+  assert.ok(!warnings.some(w => w.includes('always-empty layer')))
+})
+
+test('a fixture covering every category has no always-empty-layer warning', () => {
+  // This is the dedicated fixture for full coverage (Copilot finding: the live,
+  // editable content.json must not be required to carry every category — an empty
+  // category is the normal state before SXSW delivers the real spreadsheet).
+  const content = JSON.parse(readFileSync(join(FIXTURES, 'poi-full-coverage.json'), 'utf8'))
+  const {errors, warnings} = validateDocument(content, {assetsDir: FIXTURES})
   assert.deepEqual(errors, [])
   assert.ok(!warnings.some(w => w.includes('always-empty layer')), warnings.join('; '))
+})
+
+test('the committed content.json has no validation errors', () => {
+  const content = JSON.parse(readFileSync(join(REPO_ROOT, 'content.json'), 'utf8'))
+  const {errors} = validateDocument(content, {assetsDir: join(REPO_ROOT, 'images-staging')})
+  assert.deepEqual(errors, [])
 })
 
 // --- multiple findings in one run ----------------------------------------
@@ -358,7 +333,8 @@ test('a POI with several problems reports all of them', () => {
       id: 'Bad Id',
       categories: ['Food Truck'],
       scopes: [],
-      geometry: {type: 'Point', coordinates: [30.263, -97.7391]},
+      latitude: -97.7391,
+      longitude: 30.263,
       activeFrom: '2027-03-17T02:00:00-05:00',
       activeTo: '2027-03-16T18:00:00-05:00',
     }),

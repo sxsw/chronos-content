@@ -142,7 +142,7 @@ test('a document with no pois section still renders', () => {
   assert.match(html, /Map POIs/)
 })
 
-test('renders a POI row with its categories, shape and window', () => {
+test('renders a POI row with its categories, coordinates and window', () => {
   const html = renderPreview(
     {
       ...document,
@@ -154,7 +154,8 @@ test('renders a POI row with its categories, shape and window', () => {
             categories: ['street_closure'],
             year: 2027,
             scopes: ['sxsw'],
-            geometry: {type: 'Polygon', coordinates: [[[-97.741, 30.265], [-97.738, 30.265], [-97.738, 30.266], [-97.741, 30.265]]]},
+            latitude: 30.2655,
+            longitude: -97.7395,
             activeFrom: '2027-03-16T18:00:00-05:00',
             activeTo: '2027-03-17T02:00:00-05:00',
             iconUrl: null,
@@ -169,9 +170,8 @@ test('renders a POI row with its categories, shape and window', () => {
   )
   assert.match(html, /Street Closure/)
   assert.match(html, /street_closure/)
-  assert.match(html, /Polygon/)
+  assert.match(html, /30\.2655, -97\.7395/)
   assert.match(html, /2027-03-16T18:00:00-05:00/)
-  assert.match(html, /overlay — no pin/)
 })
 
 test('an always-on POI renders as "always on"', () => {
@@ -186,7 +186,8 @@ test('an always-on POI renders as "always on"', () => {
             categories: ['first_aid'],
             year: 2027,
             scopes: ['sxsw', 'edu'],
-            geometry: {type: 'Point', coordinates: [-97.7391, 30.263]},
+            latitude: 30.263,
+            longitude: -97.7391,
             activeFrom: null,
             activeTo: null,
             iconUrl: null,

@@ -165,7 +165,8 @@ function poi(overrides = {}) {
     categories: ['first_aid'],
     year: 2027,
     scopes: ['sxsw'],
-    geometry: {type: 'Point', coordinates: [-97.7391, 30.263]},
+    latitude: 30.263,
+    longitude: -97.7391,
     activeFrom: null,
     activeTo: null,
     iconUrl: null,
@@ -190,14 +191,12 @@ test('the pois section survives publish instead of being dropped by the allowlis
   assert.equal(document.pois.entries[0].id, 'p1')
 })
 
-test('every POI field survives publish, geometry and window included', () => {
+test('every POI field survives publish, coordinates and window included', () => {
   const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
   const entry = poi({
     categories: ['street_closure'],
-    geometry: {
-      type: 'Polygon',
-      coordinates: [[[-97.741, 30.265], [-97.738, 30.265], [-97.738, 30.266], [-97.741, 30.265]]],
-    },
+    latitude: 30.2655,
+    longitude: -97.7395,
     activeFrom: '2027-03-16T18:00:00-05:00',
     activeTo: '2027-03-17T02:00:00-05:00',
     scopes: ['sxsw', 'edu'],
@@ -205,7 +204,7 @@ test('every POI field survives publish, geometry and window included', () => {
   })
   const {document} = publish({draft: draftWithPois([entry]), assetsDir, previous: null, outDir: makeOutDir()})
   const published = document.pois.entries[0]
-  for (const field of ['categories', 'year', 'scopes', 'geometry', 'activeFrom', 'activeTo', 'description']) {
+  for (const field of ['categories', 'year', 'scopes', 'latitude', 'longitude', 'activeFrom', 'activeTo', 'description']) {
     assert.deepEqual(published[field], entry[field], `${field} did not survive publish`)
   }
 })
@@ -236,7 +235,7 @@ test('an unchanged POI keeps its updatedAt and a changed one gets a fresh stamp'
   assert.equal(unchanged.unchanged, true)
 
   const moved = publish({
-    draft: draftWithPois([poi({geometry: {type: 'Point', coordinates: [-97.74, 30.264]}})]),
+    draft: draftWithPois([poi({latitude: 30.264, longitude: -97.74})]),
     assetsDir,
     previous: first.document,
     outDir,

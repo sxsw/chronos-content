@@ -2,7 +2,7 @@
 // here is what the phones get, including the behavior badges for the
 // pathological cases the validator only warns about.
 
-import {byOrderThenId, CTA_ALLOWLIST, HTTPS_URL_PATTERN, POI_OVERLAY_CATEGORIES} from './lib/rules.mjs'
+import {byOrderThenId, CTA_ALLOWLIST, HTTPS_URL_PATTERN} from './lib/rules.mjs'
 
 function escapeHtml(value) {
   return String(value)
@@ -63,16 +63,14 @@ function sponsorRow(sponsor, dropped) {
 /** One POI row: enough to confirm a spreadsheet edit actually landed, not a map. */
 function poiRow(poi) {
   const categories = Array.isArray(poi.categories) ? poi.categories.join(', ') : '—'
-  const isOverlay = Array.isArray(poi.categories) && poi.categories.some(c => POI_OVERLAY_CATEGORIES.includes(c))
-  const shape = poi.geometry?.type ?? '—'
+  const coords = typeof poi.latitude === 'number' && typeof poi.longitude === 'number' ? `${poi.latitude}, ${poi.longitude}` : '—'
   const windowText =
     poi.activeFrom || poi.activeTo ? `${poi.activeFrom ?? 'always'} → ${poi.activeTo ?? 'always'}` : 'always on'
-  const overlayBadge = isOverlay ? '<span class="badge">overlay — no pin</span>' : ''
   return `<div class="poi">
     <div><strong>${escapeHtml(poi.name)}</strong> <span class="poi-meta">${escapeHtml(poi.id)}</span></div>
-    <div class="poi-meta">${escapeHtml(categories)} &middot; ${escapeHtml(shape)} &middot; ${escapeHtml(String(poi.year))} &middot; ${escapeHtml(
+    <div class="poi-meta">${escapeHtml(categories)} &middot; ${escapeHtml(coords)} &middot; ${escapeHtml(String(poi.year))} &middot; ${escapeHtml(
       Array.isArray(poi.scopes) ? poi.scopes.join('/') : '—',
-    )} &middot; ${escapeHtml(windowText)} ${overlayBadge}</div>
+    )} &middot; ${escapeHtml(windowText)}</div>
   </div>`
 }
 

@@ -1,0 +1,106 @@
+{
+  "banners": {"clubhouse": [], "loggedOut": [], "common": []},
+  "sponsors": {"masterSponsors": [], "majorSponsors": []},
+  "pois": {
+    "entries": [
+      {
+        "id": "coverage-food",
+        "name": "Food Court",
+        "categories": ["food"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2641,
+        "longitude": -97.7392,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 0
+      },
+      {
+        "id": "coverage-info-desk",
+        "name": "Information Desk",
+        "categories": ["info_desk"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2636,
+        "longitude": -97.7397,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 0
+      },
+      {
+        "id": "coverage-ems",
+        "name": "EMS Post",
+        "categories": ["ems"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2633,
+        "longitude": -97.7404,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 0
+      },
+      {
+        "id": "coverage-first-aid",
+        "name": "First Aid Station",
+        "categories": ["first_aid"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.263,
+        "longitude": -97.7391,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 0
+      },
+      {
+        "id": "coverage-police",
+        "name": "Police Post",
+        "categories": ["police"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2639,
+        "longitude": -97.7408,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 0
+      },
+      {
+        "id": "coverage-accessibility-desk",
+        "name": "Accessibility Desk",
+        "categories": ["accessibility_desk"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2638,
+        "longitude": -97.7394,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 0
+      },
+      {
+        "id": "coverage-street-closure",
+        "name": "Street Closure",
+        "categories": ["street_closure"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2655,
+        "longitude": -97.7395,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": null,
+        "order": 0
+      }
+    ]
+  }
+}

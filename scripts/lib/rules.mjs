@@ -118,167 +118,130 @@ export const RECOGNIZED_BADGE_NAMES = ['platinum', 'edu', 'innovation', 'film & 
  * from {@link POI_CATEGORY_GROUPS}, which is a display concern, whereas collapsing
  * them here would throw away a distinction the spreadsheet cannot get back.
  */
-export const POI_CATEGORIES = [
-  'food',
-  'merch',
-  'info_desk',
-  'activation',
-  'ems',
-  'first_aid',
-  'police',
-  'accessibility_desk',
-  'shuttle_stop',
-  'shuttle_route',
-  'street_closure',
-]
+export const POI_CATEGORIES = ['food', 'info_desk', 'ems', 'first_aid', 'police', 'accessibility_desk', 'street_closure']
 
 /**
- * Overlay categories draw as a line or a zone, never as a glyph (the prototype's art
- * spec: "Overlay layers are not icons… instead of a glyph deliver line/zone styles").
- * So an overlay entry must not be a `Point`, and every other category must be one —
- * which also makes an entry that mixes an overlay with an icon category an error,
- * with no invented precedence rule needed.
+ * Only the categories chronos-content actually owns data for (Brandon Sammons, the
+ * data owner, on SCHED-4711, 16 Dec): Food, Info, Safety and Closures, from a
+ * hand-filled spreadsheet of name/type/lat/long. `merch` and `activation` are
+ * deliberately not here — SXSW routes Merch and Activations through the schedule
+ * API's `event_type` field, and carrying them here too would invite an activation to
+ * be entered in a spreadsheet while the same pin also arrives from the schedule, with
+ * no rule for which wins. Shuttles are routed through their own API, marked "TBD",
+ * so they are not here either.
  */
-export const POI_OVERLAY_CATEGORIES = ['shuttle_route', 'street_closure']
-
-/** How the four safety keys roll up into one UI toggle. Display only; keys stay separate on the wire. */
 export const POI_CATEGORY_GROUPS = {
   food: ['food'],
-  merch: ['merch'],
   info: ['info_desk'],
-  activations: ['activation'],
   safety: ['ems', 'first_aid', 'police', 'accessibility_desk'],
-  shuttles: ['shuttle_stop', 'shuttle_route'],
   closures: ['street_closure'],
 }
 
 /** A festival can be SXSW or SXSW EDU; the mobile venue feed carries nothing to tell them apart. */
 export const POI_SCOPES = ['sxsw', 'edu']
 
-export const POI_GEOMETRY_TYPES = ['Point', 'LineString', 'Polygon']
-
 /**
  * Austin, generously. Every layer in this contract is a downtown Austin festival
- * footprint, so anything outside this box is a typo — and because Austin's longitude
- * (about -97.74) is not a legal latitude at all, a `[lat, lon]` pair written in
- * spreadsheet order instead of GeoJSON's `[lon, lat]` always lands outside it.
+ * footprint, so anything outside this box is a typo — and because Austin's latitude
+ * (about 30.26) is a plausible-looking longitude, a `latitude`/`longitude` pair with
+ * the two fields swapped always lands outside it.
  */
 export const AUSTIN_BOUNDS = {minLon: -98.1, maxLon: -97.3, minLat: 30.0, maxLat: 30.6}
 
-/** ISO-8601 with an explicit offset (`-05:00`, `-06:00` or `Z`). A bare local time would be read in the device's zone. */
-export const ISO_OFFSET_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?([+-]\d{2}:\d{2}|Z)$/
+/**
+ * ISO-8601 with an explicit offset (`-05:00`, `-06:00` or `Z`). A bare local time would
+ * be read in the device's zone. Captures the literal year/month/day digits so callers
+ * can check the calendar date is real and compare the *written* year — not one shifted
+ * by the timestamp's own offset — against the entry's `year`.
+ */
+export const ISO_OFFSET_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?([+-]\d{2}:\d{2}|Z)$/
 
-const POI_FIELDS = ['id', 'name', 'categories', 'year', 'scopes', 'geometry', 'activeFrom', 'activeTo', 'iconUrl', 'description', 'order']
+const POI_FIELDS = ['id', 'name', 'categories', 'year', 'scopes', 'latitude', 'longitude', 'activeFrom', 'activeTo', 'iconUrl', 'description', 'order']
 
 export const MIN_POI_YEAR = 2000
 export const MAX_POI_YEAR = 2100
-
-function isPosition(value) {
-  return Array.isArray(value) && value.length === 2 && value.every(n => typeof n === 'number' && Number.isFinite(n))
-}
 
 function inBounds(lon, lat) {
   return lon >= AUSTIN_BOUNDS.minLon && lon <= AUSTIN_BOUNDS.maxLon && lat >= AUSTIN_BOUNDS.minLat && lat <= AUSTIN_BOUNDS.maxLat
 }
 
-/** Checks one `[lon, lat]` position: shape, legal ranges, Austin bounds, and the swapped-pair case by name. */
-function validatePosition(value, label, where, errors) {
-  if (!isPosition(value)) {
-    errors.push(`${label}: ${where} must be a [longitude, latitude] pair of two finite numbers`)
+/**
+ * Checks the flat `latitude`/`longitude` pair: shape, legal ranges, Austin bounds, and
+ * the swapped-field case by name — the mistake a hand-filled spreadsheet invites, since
+ * Austin's latitude (~30.26) reads as a plausible longitude and vice versa. A row that
+ * fails the box is an error, not a warning: this is exactly where a flip happens.
+ */
+function validateLatLon(latitude, longitude, label, errors) {
+  if (typeof latitude !== 'number' || !Number.isFinite(latitude)) {
+    errors.push(`${label}: latitude must be a finite number`)
+    return
+  }
+  if (typeof longitude !== 'number' || !Number.isFinite(longitude)) {
+    errors.push(`${label}: longitude must be a finite number`)
     return
   }
 
-  const [lon, lat] = value
-  if (lon < -180 || lon > 180) {
-    errors.push(`${label}: ${where} longitude ${lon} is outside -180..180`)
-    return
-  }
-  if (lat < -90 || lat > 90) {
+  if (latitude < -90 || latitude > 90) {
     errors.push(
-      `${label}: ${where} latitude ${lat} is outside -90..90 — latitude and longitude look the wrong way round (GeoJSON order is [longitude, latitude], so Austin is about [-97.74, 30.26])`,
+      `${label}: latitude ${latitude} is outside -90..90 — latitude and longitude look swapped (Austin is about latitude 30.26, longitude -97.74)`,
     )
     return
   }
+  if (longitude < -180 || longitude > 180) {
+    errors.push(`${label}: longitude ${longitude} is outside -180..180`)
+    return
+  }
 
-  if (inBounds(lon, lat)) return
+  if (inBounds(longitude, latitude)) return
 
-  if (inBounds(lat, lon)) {
+  if (inBounds(latitude, longitude)) {
     errors.push(
-      `${label}: ${where} [${lon}, ${lat}] is outside Austin but [${lat}, ${lon}] is inside it — latitude and longitude are the wrong way round (GeoJSON order is [longitude, latitude])`,
+      `${label}: latitude ${latitude}, longitude ${longitude} is outside Austin but swapped (latitude ${longitude}, longitude ${latitude}) is inside it — latitude and longitude are the wrong way round`,
     )
     return
   }
 
   errors.push(
-    `${label}: ${where} [${lon}, ${lat}] is outside the Austin bounds (longitude ${AUSTIN_BOUNDS.minLon}..${AUSTIN_BOUNDS.maxLon}, latitude ${AUSTIN_BOUNDS.minLat}..${AUSTIN_BOUNDS.maxLat})`,
+    `${label}: latitude ${latitude}, longitude ${longitude} is outside the Austin bounds (longitude ${AUSTIN_BOUNDS.minLon}..${AUSTIN_BOUNDS.maxLon}, latitude ${AUSTIN_BOUNDS.minLat}..${AUSTIN_BOUNDS.maxLat})`,
   )
 }
 
-function validateRing(ring, label, where, errors) {
-  if (!Array.isArray(ring) || ring.length < 4) {
-    errors.push(`${label}: ${where} must be a closed ring of at least 4 positions`)
-    return
-  }
-  ring.forEach((position, i) => validatePosition(position, label, `${where}[${i}]`, errors))
-  const [first] = ring
-  const last = ring[ring.length - 1]
-  if (isPosition(first) && isPosition(last) && (first[0] !== last[0] || first[1] !== last[1])) {
-    errors.push(`${label}: ${where} is not closed — the last position must repeat the first`)
-  }
+/** `true` only if year/month/day form a calendar date that actually exists — rejects e.g. 2027-02-31 and, in a non-leap year, 2027-02-29. */
+function isValidCalendarDate(year, month, day) {
+  const asUtc = new Date(Date.UTC(year, month - 1, day))
+  return asUtc.getUTCFullYear() === year && asUtc.getUTCMonth() === month - 1 && asUtc.getUTCDate() === day
 }
 
-/** Validates the GeoJSON-shaped `geometry` object and returns its `type`, or `null` if unusable. */
-function validateGeometry(geometry, label, errors) {
-  if (!isPlainObject(geometry)) {
-    errors.push(`${label}: geometry must be an object with a type and coordinates`)
-    return null
-  }
-
-  for (const key of Object.keys(geometry)) {
-    if (key !== 'type' && key !== 'coordinates') {
-      errors.push(`${label}: geometry has unknown field "${key}"`)
-    }
-  }
-
-  const {type, coordinates} = geometry
-  if (typeof type !== 'string' || !POI_GEOMETRY_TYPES.includes(type)) {
-    errors.push(`${label}: geometry.type must be one of: ${POI_GEOMETRY_TYPES.join(', ')} (got ${JSON.stringify(type)})`)
-    return null
-  }
-
-  if (type === 'Point') {
-    validatePosition(coordinates, label, 'geometry.coordinates', errors)
-  } else if (type === 'LineString') {
-    if (!Array.isArray(coordinates) || coordinates.length < 2) {
-      errors.push(`${label}: a LineString needs at least 2 positions in geometry.coordinates`)
-    } else {
-      coordinates.forEach((position, i) => validatePosition(position, label, `geometry.coordinates[${i}]`, errors))
-    }
-  } else {
-    if (!Array.isArray(coordinates) || coordinates.length === 0) {
-      errors.push(`${label}: a Polygon needs at least one ring in geometry.coordinates`)
-    } else {
-      coordinates.forEach((ring, i) => validateRing(ring, label, `geometry.coordinates[${i}]`, errors))
-    }
-  }
-
-  return type
-}
-
-/** Validates `activeFrom`/`activeTo` and returns the parsed pair for the cross-checks. */
+/**
+ * Validates `activeFrom`/`activeTo` and returns the parsed pair for the cross-checks,
+ * plus each field's literal (as-written) calendar year. The year-mismatch warning below
+ * compares against that literal year rather than a UTC-converted one, so a window
+ * doesn't need a ±1 fudge factor to tolerate the offset shift, and an adjacent-year
+ * window (an entire window in the previous or next calendar year) no longer escapes it.
+ */
 function validateWindow(item, label, errors) {
-  const parsed = {from: null, to: null}
+  const parsed = {from: null, to: null, fromYear: null, toYear: null}
 
   for (const field of ['activeFrom', 'activeTo']) {
     const value = item[field]
     if (value === null || value === undefined) continue
-    if (typeof value !== 'string' || !ISO_OFFSET_PATTERN.test(value) || Number.isNaN(Date.parse(value))) {
+
+    const match = typeof value === 'string' ? ISO_OFFSET_PATTERN.exec(value) : null
+    const year = match ? Number(match[1]) : null
+    const month = match ? Number(match[2]) : null
+    const day = match ? Number(match[3]) : null
+    const ms = match ? Date.parse(value) : NaN
+
+    if (!match || Number.isNaN(ms) || !isValidCalendarDate(year, month, day)) {
       errors.push(
-        `${label}: ${field} must be null or an ISO-8601 timestamp with an explicit offset, e.g. "2027-03-16T18:00:00-05:00"`,
+        `${label}: ${field} must be null or an ISO-8601 timestamp with an explicit offset and a real calendar date, e.g. "2027-03-16T18:00:00-05:00"`,
       )
       continue
     }
-    parsed[field === 'activeFrom' ? 'from' : 'to'] = Date.parse(value)
+
+    const key = field === 'activeFrom' ? 'from' : 'to'
+    parsed[key] = ms
+    parsed[`${key}Year`] = year
   }
 
   if (parsed.from !== null && parsed.to !== null && parsed.to <= parsed.from) {
@@ -355,38 +318,19 @@ function validatePoi(item, index, assetsDir, seenIds, errors, warnings) {
     errors.push(`${named}: year must be a whole festival year between ${MIN_POI_YEAR} and ${MAX_POI_YEAR}`)
   }
 
-  const geometryType = validateGeometry(item.geometry, named, errors)
-
-  // Overlay vs icon: an overlay must not be a Point, an icon category must be one.
-  if (Array.isArray(categories) && geometryType !== null) {
-    const overlays = categories.filter(c => POI_OVERLAY_CATEGORIES.includes(c))
-    const icons = categories.filter(c => POI_CATEGORIES.includes(c) && !POI_OVERLAY_CATEGORIES.includes(c))
-    if (overlays.length > 0 && geometryType === 'Point') {
-      errors.push(
-        `${named}: category "${overlays[0]}" is an overlay layer and needs a LineString or Polygon geometry, not a Point`,
-      )
-    }
-    if (icons.length > 0 && geometryType !== 'Point') {
-      errors.push(`${named}: category "${icons[0]}" draws an icon and needs a Point geometry, not a ${geometryType}`)
-    }
-  }
+  validateLatLon(item.latitude, item.longitude, named, errors)
 
   const window = validateWindow(item, named, errors)
   if (Number.isInteger(item.year)) {
-    for (const [field, timestamp] of [['activeFrom', window.from], ['activeTo', window.to]]) {
-      if (timestamp === null) continue
-      const windowYear = new Date(timestamp).getUTCFullYear()
-      // A -05:00 window on 1 January would read as the previous year in UTC; allow ±1.
-      if (Math.abs(windowYear - item.year) > 1) {
-        warnings.push(`${named}: ${field} falls in ${windowYear} but year is ${item.year}`)
+    for (const [field, literalYear] of [['activeFrom', window.fromYear], ['activeTo', window.toYear]]) {
+      if (literalYear === null) continue
+      if (literalYear !== item.year) {
+        warnings.push(`${named}: ${field} falls in ${literalYear} but year is ${item.year}`)
       }
     }
   }
 
   isValidImageRef(item.iconUrl ?? null, assetsDir, named, errors, 'iconUrl')
-  if (Array.isArray(categories) && categories.every(c => POI_OVERLAY_CATEGORIES.includes(c)) && item.iconUrl) {
-    warnings.push(`${named}: iconUrl is set but every category is an overlay layer — overlays draw no glyph, so the icon is ignored`)
-  }
 
   if (typeof item.order !== 'number' || !Number.isFinite(item.order)) {
     errors.push(`${named}: order must be a finite number`)
@@ -419,25 +363,33 @@ function validatePois(poisField, assetsDir, errors, warnings) {
   entries.forEach((item, index) => validatePoi(item, index, assetsDir, seenIds, errors, warnings))
 
   const years = entries.filter(isPlainObject).map(item => item.year).filter(Number.isInteger)
-  if (years.length > 0) {
-    const currentYear = Math.max(...years)
+  const currentYear = years.length > 0 ? Math.max(...years) : null
+
+  if (currentYear !== null) {
     for (const [index, item] of entries.entries()) {
       if (isPlainObject(item) && Number.isInteger(item.year) && item.year < currentYear) {
         warnings.push(`pois.entries[${index}] (${item.id ?? '?'}): year ${item.year} is older than ${currentYear} — it will not render this festival`)
       }
     }
+  }
 
-    // The mobile lead's point (14 Dec): a category key with no records is a layer the
-    // app can only ever draw empty. Worth saying out loud at authoring time.
-    const live = new Set()
+  // The mobile lead's point (14 Dec): a category key with no records is a layer the app
+  // can only ever draw empty. Worth saying out loud at authoring time — including the
+  // most complete form of that condition, an explicitly empty `pois.entries` array,
+  // where every category is empty at once. An absent `pois` section entirely is a
+  // different, silent case (a document predating this contract) and returns above
+  // without reaching here.
+  const live = new Set()
+  if (currentYear !== null) {
     for (const item of entries) {
       if (!isPlainObject(item) || item.year !== currentYear || !Array.isArray(item.categories)) continue
       for (const category of item.categories) live.add(category)
     }
-    for (const category of POI_CATEGORIES) {
-      if (!live.has(category)) {
-        warnings.push(`pois: category "${category}" has no entries for ${currentYear} — the app would render an always-empty layer`)
-      }
+  }
+  for (const category of POI_CATEGORIES) {
+    if (!live.has(category)) {
+      const yearText = currentYear !== null ? currentYear : 'any year'
+      warnings.push(`pois: category "${category}" has no entries for ${yearText} — the app would render an always-empty layer`)
     }
   }
 

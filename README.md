@@ -24,7 +24,9 @@ Phones pick up a successful publish within about 10 minutes (GitHub Pages' CDN c
 
 ## Map POI layers (`pois`)
 
-`pois.entries` is the list of places the app draws on the map that the schedule API can't tell it about: food, merch, information desks, activations, safety posts, shuttle stops and routes, and street closures. It's the spreadsheet SXSW provides (name, type, lat, long), turned into JSON.
+`pois.entries` is the list of places the app draws on the map that the schedule API can't tell it about: food, information desks, safety posts, and street closures. It's the spreadsheet SXSW provides by hand — **name, type, lat, long** (four flat columns; "log" in the plan is a typo for "long") — turned into JSON.
+
+Merch and Activations are **not** here: SXSW routes those through the schedule API's `event_type` field, so a row for them here would risk two pins for the same thing with no rule for which wins. Shuttles are **not** here either: Brandon routes them through a separate API, still marked "TBD". This contract is places only — points, nothing else.
 
 The rows currently in `content.json` are **placeholders** — their ids all start with `sample-`, and they exist so the app has something real-shaped to render against while the actual spreadsheet is being put together. Delete them when the real rows land; nothing depends on them.
 
@@ -37,7 +39,8 @@ Every row looks like this:
   "categories": ["first_aid"],
   "year": 2027,
   "scopes": ["sxsw"],
-  "geometry": {"type": "Point", "coordinates": [-97.7391, 30.2630]},
+  "latitude": 30.2630,
+  "longitude": -97.7391,
   "activeFrom": null,
   "activeTo": null,
   "iconUrl": null,
@@ -50,39 +53,27 @@ Every row looks like this:
 - **`name`** — what the user reads. Change it whenever you like; the app doesn't key anything off it.
 - **`categories`** — one or more of the keys below. These are the machine keys the app maps to icons and colours. Write `info_desk`, never `"Information Desk"`: **labels change, keys must not.** A place can be in more than one category (a station that's both first aid and EMS lists both), which is why this is an array and not a single field.
 
-  | key | what it is | drawn as |
-  | --- | --- | --- |
-  | `food` | food courts, food truck courts | pin |
-  | `merch` | merchandise stores | pin |
-  | `info_desk` | information desks | pin |
-  | `activation` | brand/partner activation spaces | pin |
-  | `ems` | EMS posts | pin |
-  | `first_aid` | first aid stations | pin |
-  | `police` | police posts | pin |
-  | `accessibility_desk` | accessibility desks | pin |
-  | `shuttle_stop` | a single shuttle stop | pin |
-  | `shuttle_route` | the path a shuttle runs | line |
-  | `street_closure` | a closed street or block | zone |
+  | key | what it is |
+  | --- | --- |
+  | `food` | food courts, food truck courts |
+  | `info_desk` | information desks |
+  | `ems` | EMS posts |
+  | `first_aid` | first aid stations |
+  | `police` | police posts |
+  | `accessibility_desk` | accessibility desks |
+  | `street_closure` | a closed street or block |
 
-  The app groups the four safety keys (`ems`, `first_aid`, `police`, `accessibility_desk`) under one **Safety** toggle, and the two shuttle keys under **Shuttles**. They stay separate here because they're separate icons and because an accessibility desk isn't an emergency service — grouping is something the app can do, un-grouping is not.
+  The app groups the four safety keys (`ems`, `first_aid`, `police`, `accessibility_desk`) under one **Safety** toggle. They stay separate here because they're separate icons and because an accessibility desk isn't an emergency service — grouping is something the app can do, un-grouping is not.
 
 - **`year`** — the festival year this row belongs to. Layers reset annually: when you load the 2028 spreadsheet, the new rows say `2028`. The app shows the newest year only, so last year's rows go quiet on their own (the validator warns about them so you know they're dead weight and can delete them).
 - **`scopes`** — `["sxsw"]`, `["edu"]`, or `["sxsw", "edu"]` for a place that serves both. There is no default and no inferring: SXSW and SXSW EDU share many locations but not all, and nothing else in the data tells them apart, so every row says which festival(s) it's for.
-- **`geometry`** — the shape, in [GeoJSON](https://geojson.org) form, because it's the format every map library already reads; inventing our own would mean writing a converter on the app side for no gain. Three types:
-  - `"Point"` with `"coordinates": [longitude, latitude]` — everything that draws a pin.
-  - `"LineString"` with a list of two or more positions — a shuttle route.
-  - `"Polygon"` with a list of rings (use one), each a list of four or more positions whose **last position repeats the first** so the ring closes — a street closure.
-
-  > **Longitude comes first.** GeoJSON is `[longitude, latitude]`, which is the opposite order from the "lat, long" columns in the spreadsheet. Austin is about `[-97.74, 30.26]` — a minus sign on the first number, no minus on the second. Get it backwards and the validator says so by name rather than putting a first aid station in the Indian Ocean, but it's the single easiest mistake to make here, so check it.
-
-  A `shuttle_route` or `street_closure` row must **not** be a `Point`, and every other category must be one. That also means a row can't mix an overlay category with a pin category — pick one or split it into two rows.
-
-- **`activeFrom`** / **`activeTo`** — an optional window, for closures that only apply at certain hours. Both `null` (or both left out) means **always on for the whole festival**, which is what most rows want. Write a full timestamp **with the offset**: `"2027-03-16T18:00:00-05:00"`. The offset is not optional — without it the app reads the time in whatever zone the phone is set to, which for an out-of-town attendee is the wrong one. Austin is `-06:00` before the second Sunday in March and `-05:00` after it. You can set just one end: `activeFrom` alone means "on from then", `activeTo` alone means "on until then". `activeTo` must be after `activeFrom`.
-- **`iconUrl`** — normally `null`, which means the app uses its own icon for the category. Set it only to override: `asset:<filename>` for a file you uploaded to `images-staging/` (see [the `asset:` convention](#the-asset-convention)), or an `https://` URL. Overlay rows (`shuttle_route`, `street_closure`) draw a line or a zone, not a glyph, so an icon on one is ignored and the validator warns.
+- **`latitude`** / **`longitude`** — two flat number columns, in the spreadsheet's own order (`lat, long`), because that's exactly how the data arrives: someone typing coordinates into a spreadsheet cell, not building a nested object. There is no `geometry`, no GeoJSON, and no line or polygon shape — this contract is points only. Austin is about `latitude: 30.26, longitude: -97.74` — note the minus sign on longitude only. Get the two fields swapped and the validator says so by name (Austin's latitude, ~30.26, is a plausible-looking longitude, and vice versa, so a swap is exactly the kind of mistake a hand-filled spreadsheet invites) rather than putting a first aid station in the wrong hemisphere. A row outside the Austin bounding box is a hard validation **error**, not a warning.
+- **`activeFrom`** / **`activeTo`** — an optional window, for closures that only apply at certain hours. Both `null` (or both left out) means **always on for the whole festival**, which is what most rows want. Write a full timestamp **with the offset**: `"2027-03-16T18:00:00-05:00"`. The offset is not optional — without it the app reads the time in whatever zone the phone is set to, which for an out-of-town attendee is the wrong one. Austin is `-06:00` before the second Sunday in March and `-05:00` after it. The calendar date itself must be real — `2027-02-31` or (2027 is not a leap year) `2027-02-29` are errors, not silently rolled forward to March. You can set just one end: `activeFrom` alone means "on from then", `activeTo` alone means "on until then". `activeTo` must be after `activeFrom`.
+- **`iconUrl`** — normally `null`, which means the app uses its own icon for the category. Set it only to override: `asset:<filename>` for a file you uploaded to `images-staging/` (see [the `asset:` convention](#the-asset-convention)), or an `https://` URL.
 - **`description`** — an optional line of text for the callout, or `null`.
 - **`order`** — orders rows within a category, lowest first. Ties break on `id`.
 
-A category with no rows for the current year is a layer the app can only ever draw empty, so the validator warns about each one — if a layer is genuinely not happening this year, that warning is the record of the decision.
+A category with no rows for the current year — including every category at once, when `pois.entries` is emptied out entirely — is a layer the app can only ever draw empty, so the validator warns about each one. That's expected and non-fatal before SXSW delivers the real spreadsheet; it isn't a CI failure, because an empty category is the normal state until then. If a layer is genuinely not happening this year, that warning is the record of the decision.
 
 ## Never hand-edit `gh-pages`
 
