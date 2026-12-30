@@ -5,7 +5,7 @@ Drives the banners and sponsors shown in the Chronos mobile app. This is **not**
 ## How to edit the content
 
 1. Open [`content.json`](content.json) on GitHub and click the pencil icon (or go straight to the edit link: `https://github.com/sxsw/chronos-content/edit/main/content.json`).
-2. Edit the JSON. `banners`, `sponsors`, `pois`, `closures`, `shuttles` and `links` each hold arrays; see the existing entries for the shape, and [Map POI layers](#map-poi-layers-pois), [Street closures](#street-closures-closures), [Shuttles](#shuttles-shuttles) and [Event links](#event-level-links-links) for the rest. Do **not** add the document's own `revision` or `updatedAt` — those are stamped automatically when you publish. (Closures, shuttles and links carry a **per-entry** `updatedAt` that you write yourself; see those sections.)
+2. Edit the JSON. `banners`, `sponsors`, `pois`, `closures`, `shuttles`, `links`, `venueCategories` and `eduEventTimes` each hold arrays; see the existing entries for the shape, and [Map POI layers](#map-poi-layers-pois), [Street closures](#street-closures-closures), [Shuttles](#shuttles-shuttles), [Event links](#event-level-links-links), [Venue categories](#venue-categories-venuecategories) and [EDU session times](#edu-session-times-edueventtimes) for the rest. Do **not** add the document's own `revision` or `updatedAt` — those are stamped automatically when you publish. (Closures, shuttles, links, venue categories and EDU session times carry a **per-entry** `updatedAt` that you write yourself; see those sections.)
 3. If you're adding a new image, drag it into `images-staging/` first (**Add file → Upload files**), then reference it from `content.json` as `asset:<filename>`, for example `"imageUrl": "asset:my-banner.png"`. You can also use a plain `https://` URL if the image is already hosted elsewhere (e.g. a sponsor's own CDN).
 4. Commit your change to `main`.
 
@@ -28,8 +28,8 @@ This repo publishes **two** documents to `gh-pages`, side by side, with the same
 
 | file | what it holds | who reads it |
 | --- | --- | --- |
-| `content.json` | the real content. `pois`, `closures`, `shuttles` and `links` carry **no rows** until SXSW delivers the data | **every** build — `qa` and `production` alike |
-| `content.mock.json` | invented map, shuttle and link data in the real structure, every id prefixed `mock-` | only a build deliberately pointed at it (never production) |
+| `content.json` | the real content. `pois`, `closures`, `shuttles`, `links` and `venueCategories` carry **no rows** until SXSW delivers the data, and `eduEventTimes` may **never** carry one | **every** build — `qa` and `production` alike |
+| `content.mock.json` | invented map, shuttle, link, venue-category and EDU-session-time data in the real structure, every id prefixed `mock-` | only a build deliberately pointed at it (never production) |
 
 **Mock data must never go into `content.json`, and this is not a style preference.** Both the `qa` and the `production` GitHub environments in `sxsw/chronos-mobile` set `EXPO_PUBLIC_CONTENT_URL` to the *same* URL — `https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/content.json` — and `publish.yml` runs on every push to `main`, so anything merged there is live on a production map within about a minute, with no confirmation step anywhere in between. A fake "First Aid Station" at coordinates nobody staffs looks exactly like a real one on a phone, and someone in trouble walks to it. That is a safety defect, not a data-quality nit.
 
@@ -42,10 +42,12 @@ Three prefixes, three different rules. They are enforced by the validator in bot
 | prefix | `content.json` | `content.mock.json` | why |
 | --- | --- | --- | --- |
 | `sample-` | **error** | **error** | reserved, so a seed row cannot return by copy-paste. Seed rows live in `tests/fixtures/`. |
-| `mock-` | **error** | **required** on every POI, closure, shuttle route, shuttle stop and link | the fence. A mock row cannot be merged into the production document, and a real-looking id cannot hide in the mock one. |
+| `mock-` | **error** | **required** on every POI, closure, shuttle route, shuttle stop, link, venue category and EDU session time | the fence. A mock row cannot be merged into the production document, and a real-looking id cannot hide in the mock one. |
 | `example-` | refused by the importer | refused by the importer | the worked CSV's own prefix (`templates/pois-example-filled.csv`); see [What the importer refuses outright](#what-the-importer-refuses-outright). |
 
 `banners` and `sponsors` are deliberately exempt from the `mock-` rule: `content.mock.json` carries them verbatim from `content.json`, and renaming their ids would make it a different document instead of a faithful copy.
+
+**[`eduEventTimes`](#edu-session-times-edueventtimes) gets a stronger rule than the prefix fence, and it is the only section that does.** Any entry in `content.json` is a hard error whatever its id, because the prefix fence only refuses a *mock-looking* id — it would happily accept `edu-times-pp1163735` — and the thing that section overlays is **dates**, which drive the whole Schedule screen. See that section for the reasoning.
 
 Both files are validated on every run of `node scripts/validate.mjs`, which reports findings grouped per file, and both are published by `node scripts/publish.mjs` with their own revision counters (`index.html` previews the real one, `index.mock.html` the mock one). Either can publish without the other changing.
 
@@ -55,14 +57,14 @@ Both files are validated on every run of `node scripts/validate.mjs`, which repo
 
 | | `gh-pages/content.json` | `gh-pages/content.mock.json` |
 | --- | --- | --- |
-| revision | **7**, `updatedAt` 2026-12-03T18:30:18.789Z | **1**, `updatedAt` 2026-12-30T15:51:02.127Z |
-| top-level keys | exactly `revision`, `updatedAt`, `banners`, `sponsors` | all of those plus `pois` (20 entries) and `closures` (3) |
+| revision | **7**, `updatedAt` 2026-12-03T18:30:18.789Z | **2**, `updatedAt` 2026-12-30T17:14:24.299Z |
+| top-level keys | exactly `revision`, `updatedAt`, `banners`, `sponsors` | all of those plus `pois` (20 entries), `closures` (3), `shuttles` (2 routes, 5 stops) and `links` (4) |
 
 So the live `content.json` has **no `pois` key and no `closures` key at all**, months after both contracts were added to the draft. Nothing is broken. `publish.mjs` compares a candidate document against the previous one ignoring `revision` and `updatedAt`, and **normalises an absent section to an empty one** on both sides of that comparison. A draft that adds a section with nothing in it therefore produces a byte-identical payload, the run reports `nothing to publish`, and the live revision stands. `content.mock.json` published normally in the same workflow run because its sections are not empty.
 
-Two things follow, and they apply to `shuttles` and `links` exactly as they do to `pois` and `closures`:
+Two things follow, and they apply to `venueCategories` and `eduEventTimes` exactly as they do to `pois`, `closures`, `shuttles` and `links`:
 
-- **A consumer reads a missing section as empty.** `document.shuttles?.routes ?? []`, never `document.shuttles.routes`. A section appears in the published file the first time it carries a row, not the first time it is declared in the draft.
+- **A consumer reads a missing section as empty.** `document.venueCategories?.entries ?? []`, never `document.venueCategories.entries`. A section appears in the published file the first time it carries a row, not the first time it is declared in the draft.
 - **The empty declaration in the draft is documentation, not data.** It tells the next person editing `content.json` that the section exists and is validated here. It costs nothing and publishes nothing. Leaving it out would be equally correct.
 
 This is also why there is no way to "publish the empty sections" to make the live file look tidier: a publish with no payload change is a no-op by design, and the design is what stops a cosmetic edit from rewriting a production document.
@@ -71,7 +73,7 @@ This is also why there is no way to "publish the empty sections" to make the liv
 
 `pois.entries` is the list of places the app draws on the map that the schedule API can't tell it about: food, wayfinding, amenities, safety, and street closures. It's the spreadsheet SXSW provides by hand — **name, type, lat, long** (four flat columns; "log" in the plan is a typo for "long") — turned into JSON. The category list was checked against SCHED-4903 (Maps — Icons and Markers), whose delivered icon artwork needs a pin for every key below.
 
-**`merch` and `shuttle_stop` are deliberately not here, and should stay that way.** SXSW routes Merch (and Activations) through the schedule API's `event_type` field, and Shuttles through a separate API Brandon marked "TBD". Carrying either here too would invite SXSW to enter the same place twice — once in this spreadsheet, once via the schedule or shuttle feed — with no rule for which pin wins. If you're tempted to add either back because an icon exists for it, don't: the icon belongs to a different data source, not this one.
+**`merch` and `shuttle_stop` are deliberately not here, and should stay that way.** Carrying either here would invite SXSW to enter the same place twice — once in this spreadsheet, once elsewhere — with no rule for which pin wins. If you're tempted to add either back because an icon exists for it, don't: the icon belongs to a different data source, not this one. A shuttle stop is a [`shuttles.stops`](#shuttles-shuttles) row. Merch is a [`venueCategories`](#venue-categories-venuecategories) key — **not** the schedule API's `event_type` field as this README used to say on Brandon's note: checked against the 2027 feed on 2026-12-30, `event_type` has exactly three values (`showcase`, `exhibition`, `panel`), and neither merch nor activations appear in it or in `format`, `track` or `top_filter`. They are places, not events, and a merch store is a merch store on a day when nothing is scheduled in it.
 
 **The draft `content.json` declares `"pois": {"entries": []}`, and carries no rows.** The `publish.yml` workflow runs on every push to `main`, so merging a change to `content.json` publishes it to `gh-pages` immediately, with no separate "are you sure" step. A placeholder row at a real Austin location (a fake "First Aid Station" at coordinates nobody staffs) would look exactly like a real one on the map — that's a safety defect, not a data-quality nit, so no example data lives here. The example rows that used to be placeholders live in [`tests/fixtures/poi-full-coverage.json`](tests/fixtures/poi-full-coverage.json) instead, one id per `example-` prefix, where validation and publish-round-trip tests exercise them without any risk of shipping. **Any POI `id` starting with `sample-` is a hard validation error**, specifically so a seed row can't come back into `content.json` by copy-paste, and **any `id` starting with `mock-` is a hard error here too** — mock rows belong in [`content.mock.json`](#two-published-files-contentjson-and-contentmockjson), the separate published file no production build reads.
 
@@ -199,6 +201,7 @@ Two consequences worth stating plainly:
 
 - **`street_closure` stays in `POI_CATEGORIES`** so the barricade pin keeps its icon, and a closure can still be listed with a representative point. But a closure entered *as a POI row* is **the pin only** — the line will not draw. A closure that should draw a line goes in `closures`, not here. Don't read an imported `street_closure` POI row as a finished closure layer.
 - **Shuttle routes had the same problem, and now have their own section.** `2910:80050` draws a green route polyline with stop pins, so [`shuttles`](#shuttles-shuttles) copies the `closures` shape — a path plus windows, not a pin. (`shuttle_stop` is still deliberately not a POI category: a shuttle stop is a `shuttles.stops` row, and carrying it here too would invite two sources for one pin.)
+- **A pin that is a *venue* is not a POI row either.** Merch, comedy, activations, houses and the Clubhouse are places the venues feed already carries; what it cannot say is *what kind* of place each one is. That is [`venueCategories`](#venue-categories-venuecategories), an overlay keyed by venue id — not a row here with its own coordinates, which would be a second copy of a position the feed owns.
 
 ## Street closures (`closures`)
 
@@ -369,13 +372,149 @@ What already exists is the **festival-level** sponsor link: `content.json`'s `sp
 
 `content.json` declares `"links": {"entries": []}` and carries no rows; mock links live in [`content.mock.json`](#two-published-files-contentjson-and-contentmockjson) with `mock-` ids, pointing at real staging event ids so the buttons land on real events during QA.
 
+## Venue categories (`venueCategories`)
+
+`venueCategories.entries` is an **overlay on the real venues feed**: each entry binds one venue id to one or more categories, so the map can draw an icon for a venue the feed cannot describe. It does **not** replace the feed, and it never repeats anything the feed already says.
+
+### Where the venue-category format comes from
+
+**The venue record has no type, category, kind, layer or tag field of any sort.** Walked on 2026-12-30 against `/api/mobile/docs/openapi.yaml`, which answers `200` with the same **71 804 bytes** (byte-identical, same SHA-256) on `https://staging-schedule.sxsw.com` and `https://schedule.sxsw.com`. The whole schema is:
+
+```
+id, updated_at, name, parent_id, parent_venue_name, floor, accessible,
+age_policy, indoor_outdoor, mixhalo_url, venue_entry_info, location
+```
+
+and `location` is `address, lat_lon, city, postal_code, state, name`. Confirmed against the live feeds too: the 2027 feed (50 venues on staging, 8 of them roots with coordinates) and the 2026 feed carry exactly those twelve fields and nothing else, on both hosts. The web API has no venue list at all (`/api/web/venues` → **404** on both hosts).
+
+**One near miss, recorded so nobody re-finds it and thinks it is the answer.** `/api/web/venues/{id}` *does* answer `200` for some venues and carries one extra field the mobile feed does not: `formats`, e.g. `["showcase"]`, `["panel"]`, `["exhibition","panel"]`. It is not a category vocabulary — it is the set of *event types held there*, three values wide, with nothing for food, merch, registration or a track colour. It is also unusable as a source: there is no list endpoint, so it would need one request per venue, and it 404s for venues that exist in the mobile feed (`V1468` does, on both hosts).
+
+### Which of SCHED-4903's icons are venue categories, and which are not
+
+SCHED-4903's icon list is the vocabulary's only input, and **most of it is already sourced somewhere**. Duplicating a concept that has a source is the trap this repo already names for `merch` and `shuttle_stop` as POI categories: two sources for one pin, with no rule for which wins. So each icon was checked against what already exists:
+
+| SCHED-4903 icon | a venue category? | where it comes from instead |
+| --- | --- | --- |
+| Food (Eater elevated) | **no** | `pois.food` — already a POI category, filled from SXSW's spreadsheet |
+| SXSW Merch | **yes** — `merch` | nowhere |
+| Venues | **no** | the venues feed *is* that layer; it needs no key |
+| Comedy venues | **yes** — `comedy` | nowhere |
+| Podcast venues | **no** | the events feed's `format: "Podcast"` |
+| Exhibitions | **no** | the events feed's `event_type: "exhibition"` / `format: "Exhibition"` |
+| Activations & Houses | **yes** — `activation`, `house` | nowhere |
+| Registration / badge pickup | **no** | `pois.registration` |
+| Innovation venues (orange) | **no** | the events feed's `top_filter: "Innovation Events"` |
+| Film & TV venues (blue) | **no** | the events feed's `top_filter: "Film & TV Events"` |
+| Music venues (green) | **no** | the events feed's `top_filter: "Music Events"` |
+| Clubhouse | **yes** — `clubhouse`, a singleton | nowhere |
+| Shuttles (routes and stops) | **no** | [`shuttles`](#shuttles-shuttles) |
+| Street closure overlay | **no** | [`closures`](#street-closures-closures) |
+| Shuttle route line overlay | **no** | `shuttles.routes` |
+
+So the enum is five keys: **`merch`, `comedy`, `activation`, `house`, `clubhouse`.** Each of the judgement calls, with the evidence:
+
+- **The three track-coloured layers are the events feed's `top_filter`, not something to author here.** Counted on the 2027 staging feed (583 events): `top_filter` has exactly three values across the whole corpus — `Innovation Events` (365), `Music Events` (138), `Film & TV Events` (41), with 39 events carrying all three. A venue's track is the track of what is programmed in it, and the app already joins `venue_id` against the venues feed for a pin's name and coordinates, so it can join the other way for free. Only **4 of 44** venues with events host more than one `top_filter`, so the derivation is unambiguous for the rest, and those four are the big hubs a designer would also struggle to give one colour. An authored second copy would be free to disagree with the programme and would go stale every time it moves, which it does until the festival ends.
+- **Colour is the app's, for every category here.** There is no `color` field in this section and there should not be one, consistent with the shuttle decision that Figma's green "is the app's default to own, not a value SXSW has to type". A category key is data; orange, blue and green are presentation. (That question is moot for the three track layers anyway, since they are not keys here at all.)
+- **Podcast and Exhibition are derivable one field over**, from `format` and `event_type`. Worth being honest about the limit: the derivation is "hosts at least one event of that format", which *approximates* a curated layer rather than reproducing it — a panel room that hosted one taping becomes a podcast venue. If SXSW ever states that its curated list differs from the derived one, the key belongs in the enum, and this paragraph is the record of why it was left out first.
+- **"Eater elevated above other food" needs no new concept: `order` already is it.** Food pins are `pois.food` rows, every POI already carries an `order`, and the published document is already sorted by `(order, id)` — so giving the Eater rows a lower `order` than the rest *is* the elevation, decided by whoever fills the spreadsheet rather than by a schema change. A separate `prominence`/`featured` field would be a second sort key free to disagree with the first, which is a bug waiting to be written and not an expressiveness gain.
+- **Clubhouse is a specific venue, not a layer.** `content.json` already carries a whole `banners.clubhouse` rail for the one place, and SCHED-4903 gives it its own house icon rather than a category icon. It is a key in the enum only because pointing at that one venue id is exactly what the feed cannot do; the validator enforces **at most one** `clubhouse` venue per festival year *and scope*, so it cannot drift into a layer of many. SXSW and SXSW EDU may each have one.
+- **Activations and Houses are one icon but two keys.** SCHED-4903 draws them with a single pin, which is a display concern — `VENUE_CATEGORY_GROUPS` in `scripts/lib/rules.mjs` groups them into one toggle, exactly as `POI_CATEGORY_GROUPS` groups the four safety keys under one. A brand activation and a named house are different kinds of place that SXSW can state apart, and collapsing them in the *data* throws away a distinction nothing can recover.
+- **Merch and Activations really do have no source**, which is why they are keys here even though the POI section refuses them. The README's note that "SXSW routes Merch (and Activations) through the schedule API's `event_type` field" does not hold against the live feed: `event_type` has exactly three values on the 2027 feed — `showcase`, `exhibition`, `panel`. Neither merch nor activations appear in `event_type`, `format` (27 values), `track` (13 values) or `top_filter`. Nor does comedy.
+
+### An entry
+
+```json
+{
+  "id": "clubhouse-v0301",
+  "venueId": "V0301",
+  "categories": ["clubhouse"],
+  "year": 2027,
+  "scopes": ["sxsw"],
+  "updatedAt": "2026-12-30T11:00:00-06:00",
+  "description": null,
+  "order": 0
+}
+```
+
+- **`id`** — this entry's own id: lowercase letters, numbers and hyphens, unique across `venueCategories.entries`, and stable.
+- **`venueId`** — the **Chronos venue id**, as the venues feed writes it (`V0230`, `V2024`). Mixed case, so it uses the **same foreign-key pattern a link's `eventId` uses** (`/^[A-Za-z0-9_-]+$/`) rather than the lowercase-only pattern authored ids use — reused, not re-derived, so the two foreign-key fields in this document can never disagree about what a Chronos id may look like.
+
+  **The validator cannot check that the venue exists.** This document carries no list of venues and there is no lookup anywhere in this repo, so it checks the id is well formed and nothing more. An entry naming a venue the app does not have is dropped by the app: a category with no venue has no pin to colour. There is a test asserting exactly this, so nobody adds a lookup that cannot exist.
+- **`categories`** — at least one of `merch`, `comedy`, `activation`, `house`, `clubhouse`. A **closed set**, constrained the same way `POI_CATEGORIES` is, because the app maps a key to an icon. These are machine keys: write `comedy`, never `"Comedy"`.
+- **`year`** / **`scopes`** / **`updatedAt`** / **`order`** — the same rules as every other section. `updatedAt` is [authored, not stamped](#authored-updatedat).
+- **`description`** — an optional editor's note on *why* the category applies, or `null`. It is **not** a place to put the venue's name.
+
+> ⚠️ **An entry must never carry a venue's `name`, coordinates, address, floor or parent.** Those are the venues feed's, and a second copy here is free to disagree with it — a pin drawn from the wrong copy lands on the wrong building while looking like valid data. Every one of those fields is refused **by name**, with an error saying why, rather than arriving as a generic "unknown field" that reads like a misspelling. The feed's own spellings (`lat_lon`, `parent_id`, `parent_venue_name`) are refused too, because the obvious way to write this entry wrongly is to paste a venue record into it.
+
+**One venue gets one entry per festival year.** Several categories on one venue go in the `categories` array; two entries for the same venue in the same year are a copy-paste, and the app has no rule for merging them. A second entry in a *different* year is the annual reset doing its job.
+
+`content.json` declares `"venueCategories": {"entries": []}` and carries no rows; mock entries live in [`content.mock.json`](#two-published-files-contentjson-and-contentmockjson) with `mock-` ids, pointing at **real staging venue ids** (`V2043`, `V0230`, `V0304`, `V1472`, `V0301` — three of them roots) so QA's pins land on real venues. As everywhere else, the empty declaration [publishes nothing](#an-empty-section-publishes-nothing).
+
+## EDU session times (`eduEventTimes`)
+
+`eduEventTimes.entries` overlays a date and a start/end time onto a real SXSW EDU event id, so a non-production build can exercise the dated Schedule path that the live EDU corpus cannot reach.
+
+> ⚠️ **This is a preview-mode testing aid. It is not content, no production build may read it, and it is deleted the moment EDU serves real dates.** It is the riskiest contract in this repo, because dates drive the entire Schedule screen: the day tabs, "Today", the now-marker, every agenda ordering. Every run that finds an entry prints a warning saying so, because nothing else in the document will remind anyone to delete it.
+
+### Where the gap is, exactly
+
+Walked on 2026-12-30, and the whole corpus is dateless:
+
+- **The mobile API serves 449 EDU sessions for 2027 with `date`, `start_time`, `end_time` *and* `time_display` all `null`** — every single record — on **both** `https://staging-schedule.sxswedu.com` and `https://schedule.sxswedu.com`. The 2026 feed is the same: 1 080 records on staging, 1 079 on production, all `null`.
+- **The reason is preview mode, not missing data.** `/api/web/features` answers `preview_mode: true` (and `search_dates: false`, `venues: false`) on both EDU hosts, and the OpenAPI document — byte-identical to SXSW's, same 71 804 bytes — says a time is "`null` when times are hidden (preview mode, or times turned off)".
+- **EDU's web API does answer**, contrary to what you might assume from the mobile side: `/api/web/features`, `/api/web/announcements`, `/api/web/statuses` and `/api/web/landing_lists` are all `200 application/json` on both EDU hosts. The only *dated* thing in any of them is **`/api/web/statuses`**, which carries a `date` for **123 of the 449** sessions on staging (126 on production) — and **every one of them is `2027-03-13`**, EDU's opening day, with no times at all. One day is not day *tabs*, and 123 of 449 is not a schedule, so it cannot verify SCHED-5317. (It is good corroboration of the festival dates, though: SXSW EDU 2027 runs **March 13–16**, and that is day one.)
+- `/api/web/events` and `/api/web/search` are `404` on both EDU hosts, so there is no other dated path to try.
+
+So the Schedule screen is behaving correctly today — a dateless corpus renders the undated list, which is what the web schedule shows too — and there is nothing to check the dated path against. Hence this overlay.
+
+### An entry
+
+```json
+{
+  "id": "mock-edu-times-pp1163735",
+  "eventId": "PP1163735",
+  "window": {"date": "2027-03-13", "from": "09:30", "to": "10:30"},
+  "year": 2027,
+  "scopes": ["edu"],
+  "updatedAt": "2026-12-30T11:00:00-06:00",
+  "order": 0
+}
+```
+
+- **`id`** — this entry's own id, lowercase, unique, stable. In `content.mock.json` it must start with `mock-` like every other invented row.
+- **`eventId`** — the **Chronos event id**, as the API writes it. Real EDU ids look like `OE47263` and `PP1163735`, so this is the same mixed-case foreign-key pattern a link's `eventId` uses. As there, **the validator cannot check the event exists**; an entry naming an event the app does not have is dropped.
+- **`window`** — one `{date, from, to}`, the **same day-window shape `closures` and `shuttles` already use**, validated by the same function rather than a parallel time format. `date` is `YYYY-MM-DD`, `from` and `to` are local festival times on a 24-hour clock (`"09:30"`). Deliberately not an ISO timestamp with an offset, for the reasons spelled out under [`closures`](#street-closures-closures): the app owns festival time, and a date plus a local time cannot be an hour out across the DST boundary. The window's year must match the entry's `year`, a hard error, exactly as a closure's does.
+
+  It is **one** object, not a list: a closure applies on many days, a session happens once.
+
+  Two rules differ from a closure's window, and both are this section's alone:
+
+  - **`to` may be left out** (or `null`), meaning no published end time. EDU may well deliver starts before ends.
+  - **`to` must be *after* `from`.** A street closes overnight as a matter of routine, so `to <= from` is the normal case there; a session that appears to end before it starts is a typo. The app's festival day rolls over at 04:00, so a window that silently ran into the next day would put a session's end on a different festival day from its own start. If a session really has no usable end, leave `to` out rather than writing one that precedes the start.
+- **`scopes`** — **must be exactly `["edu"]`.** Validated, with its own error. This section exists because EDU is in preview mode and serves no times at all; SXSW serves real `date` and `start_time` values today, so applying an invented overlay there would not fill a gap, it would **overwrite real times** and contradict the schedule an attendee is standing in.
+- **`year`** / **`updatedAt`** / **`order`** — the same rules as every other section. `updatedAt` is [authored, not stamped](#authored-updatedat).
+
+> ⚠️ **An entry carries no session identity at all** — no `name`, `title`, `venueId`, `format`, `event_type`, `track`, `image` or `thumbnail`. An entry is an id, a window and metadata. Each of those fields is refused by name, with an error saying why. `venueId` in particular: venues are hidden in EDU's preview mode too, but that is a different gap with a different owner, and overlaying both from one entry would make the fix to either one a change to the other.
+
+**One event gets one window per festival year.** A session starts once, so two entries are two answers to the same question and the app has no rule for picking.
+
+### Why `content.json` may not carry a single row
+
+Every other section is fenced by the [`mock-` prefix rule](#the-three-id-prefixes). This one is fenced harder: **any `eduEventTimes` entry in `content.json` is a hard validation error, whatever its id.** The prefix fence refuses a *mock-looking* id and would happily accept `edu-times-pp1163735`; what this section overlays is dates, and `publish.yml` runs on every push to `main`, so an invented date merged there is live on a production schedule within about a minute and an attendee reads it as the time to be in the room. There is no legitimate reason for this section to carry a row in the production document, so the validator refuses it outright rather than relying on whoever copy-pasted it having used the right prefix.
+
+`content.json` therefore declares `"eduEventTimes": {"entries": []}` and nothing more. Mock entries live in [`content.mock.json`](#two-published-files-contentjson-and-contentmockjson), pointing at **real EDU event ids** and spread across all four EDU festival days (March 13–16) — one day with four sessions, one with exactly one — because a day tab with one session and a day tab with many are different renders, and a single day proves neither.
+
+### When to delete it
+
+The day SXSW EDU turns preview mode off — `/api/web/features` answers `preview_mode: false`, or the events feed starts serving a non-null `date` — this section has no reason to exist and both the rows and the contract should go. Leaving it behind means a build can still be pointed at invented times that now disagree with real ones, which is strictly worse than the gap it was written to cover.
+
 ## Authored `updatedAt`
 
-Three sections carry a per-entry `updatedAt` that **you write and publish never touches**: `closures`, `shuttles` and `links`. The rule behind that is one line:
+Five sections carry a per-entry `updatedAt` that **you write and publish never touches**: `closures`, `shuttles`, `links`, `venueCategories` and `eduEventTimes`. The rule behind that is one line:
 
 > `stampUpdatedAt` in `publish.mjs` exists for the image cache-busting contract `buildImageSource` depends on (`content-image.ts`). A section that carries **no image** is never stamped.
 
-Banners, sponsors and POIs all carry an image reference, so publish stamps each entry's `updatedAt` when anything else about it changes, and leaves it alone when nothing has. Closures, routes, stops and links carry no image at all, so there is nothing for a stamp to bust — and stamping would do active harm. For a closure the field is content in its own right (the detail sheet shows "Friday, March 12, 2027 9:41 AM"), so a publish time would overwrite real content. For routes, stops and links it is the editor's own freshness signal. In all four cases the field is passed through untouched.
+Banners, sponsors and POIs all carry an image reference, so publish stamps each entry's `updatedAt` when anything else about it changes, and leaves it alone when nothing has. Closures, routes, stops, links, venue categories and EDU session times carry no image at all, so there is nothing for a stamp to bust — and stamping would do active harm. For a closure the field is content in its own right (the detail sheet shows "Friday, March 12, 2027 9:41 AM"), so a publish time would overwrite real content. For the rest it is the editor's own freshness signal — for the two overlay sections, the answer to "when was this invented, and is it still what the feed needs?". In every case the field is passed through untouched, and there is a test per section pinning it.
 
 Two consequences: the timestamp must be written **with an explicit offset** (`-05:00`, `-06:00`, or `Z`) and with a real calendar date, since a bare local time would be read in whatever zone the phone is set to; and **editing it is a change**, so it bumps the document's revision on the next publish.
 
@@ -387,7 +526,7 @@ The `gh-pages` branch is the **published artifact** — it's generated entirely 
 
 `tests/fixtures/content-payload.json` is a copy of chronos-mobile's own test fixture for the same data contract (`src/features/slices/content/content-codecs.ts`). If that contract changes on the mobile side, **re-copy its fixture here** — the `validate.test.mjs` test that checks this fixture validates clean is the tripwire that catches the two schemas drifting apart. There's no mechanical link between the two repos; this is the only thing holding them in sync.
 
-**`pois`, `closures`, `shuttles` and `links` are currently ahead of the app.** The contract, the validator and the fixture here define them, but chronos-mobile's `content-codecs.ts` has no codec for any of the four yet, so the app reads all four sections as unknown and ignores them. That's safe in both directions — nothing breaks, nothing renders. When the mobile ticket adds the codecs, re-copy its fixture over this one and the tripwire covers them too. (`tests/fixtures/content-payload.json` is deliberately **not** updated here: it is the mobile side's fixture, and re-syncing it is that ticket's job, not this one's.)
+**`pois`, `closures`, `shuttles`, `links`, `venueCategories` and `eduEventTimes` are currently ahead of the app.** The contract, the validator and the fixture here define them, but chronos-mobile's `content-codecs.ts` has no codec for any of the six yet, so the app reads all six sections as unknown and ignores them. That's safe in both directions — nothing breaks, nothing renders. When the mobile ticket adds the codecs, re-copy its fixture over this one and the tripwire covers them too. (`tests/fixtures/content-payload.json` is deliberately **not** updated here: it is the mobile side's fixture, and re-syncing it is that ticket's job, not this one's.)
 
 ## Local development
 
