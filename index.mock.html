@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Chronos content preview — revision 2</title>
+<title>Chronos content preview — revision 3</title>
 <style>
   body { font-family: -apple-system, system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 24px; color: #111; }
   header { margin-bottom: 24px; }
@@ -30,8 +30,8 @@
 </head>
 <body>
   <header>
-    <h1>Chronos content — revision 2</h1>
-    <p>Published 2026-12-30T17:14:24.299Z &middot; 10 banner(s) &middot; 6 sponsor(s) &middot; 20 POI(s) &middot; 3 closure(s) &middot; 2 shuttle route(s) &middot; 5 stop(s) &middot; 4 event link(s)</p>
+    <h1>Chronos content — revision 3</h1>
+    <p>Published 2026-12-30T19:49:56.215Z &middot; 10 banner(s) &middot; 6 sponsor(s) &middot; 20 POI(s) &middot; 3 closure(s) &middot; 2 shuttle route(s) &middot; 5 stop(s) &middot; 4 event link(s) &middot; 5 venue categories &middot; 9 EDU session time(s)</p>
     <p class="no-warnings">no warnings</p>
   </header>
   <section>
@@ -319,6 +319,89 @@
     <div><strong>Mock Sponsor Offer</strong> <span class="poi-meta">mock-link-sponsor-ms65370-offer</span></div>
     <div class="poi-meta">sponsor &middot; event MS65370 &middot; 2027 &middot; sxsw</div>
     <div class="poi-meta">https://example.com/mock-sponsor-offer</div>
+  </div>
+  </section>
+  <section>
+    <h2>Venue categories</h2>
+    <p class="poi-meta">An overlay on the venues feed: a venue id plus its categories, and deliberately no name, coordinates or address.</p>
+    <div class="poi">
+    <div><strong>venue V2043</strong> <span class="poi-meta">mock-venue-merch-v2043</span></div>
+    <div class="poi-meta">merch &middot; 2027 &middot; sxsw/edu</div>
+    <div class="poi-meta">Invented: the merch store both festivals send attendees to.</div>
+    <div class="poi-meta">updated 2026-12-30T11:00:00-06:00</div>
+  </div>
+<div class="poi">
+    <div><strong>venue V0230</strong> <span class="poi-meta">mock-venue-comedy-v0230</span></div>
+    <div class="poi-meta">comedy &middot; 2027 &middot; sxsw</div>
+    
+    <div class="poi-meta">updated 2026-12-30T11:00:00-06:00</div>
+  </div>
+<div class="poi">
+    <div><strong>venue V0304</strong> <span class="poi-meta">mock-venue-activation-house-v0304</span></div>
+    <div class="poi-meta">activation, house &middot; 2027 &middot; sxsw</div>
+    <div class="poi-meta">Invented: a hotel takeover that is both a named house and a brand activation.</div>
+    <div class="poi-meta">updated 2026-12-30T11:00:00-06:00</div>
+  </div>
+<div class="poi">
+    <div><strong>venue V1472</strong> <span class="poi-meta">mock-venue-activation-v1472</span></div>
+    <div class="poi-meta">activation &middot; 2027 &middot; sxsw</div>
+    
+    <div class="poi-meta">updated 2026-12-30T11:00:00-06:00</div>
+  </div>
+<div class="poi">
+    <div><strong>venue V0301</strong> <span class="poi-meta">mock-venue-clubhouse-v0301</span></div>
+    <div class="poi-meta">clubhouse &middot; 2027 &middot; sxsw</div>
+    <div class="poi-meta">Invented: the one SXSW Clubhouse. At most one venue may carry this key per festival and year.</div>
+    <div class="poi-meta">updated 2026-12-30T11:00:00-06:00</div>
+  </div>
+  </section>
+  <section>
+    <h2>EDU session times</h2>
+    <p class="poi-meta">A preview-mode testing aid, never content: invented dates and times for SXSW EDU, which serves none while it is in preview mode. No production build may read this section.</p>
+    <div class="poi">
+    <div><strong>event PP1163735</strong> <span class="poi-meta">mock-edu-times-pp1163735</span></div>
+    <div class="poi-meta">2027-03-13 09:30–10:30 &middot; 2027 &middot; edu</div>
+    <div class="poi-meta">updated 2026-12-30T11:00:00-06:00</div>
+  </div>
+<div class="poi">
+    <div><strong>event PP1163749</strong> <span class="poi-meta">mock-edu-times-pp1163749</span></div>
+    <div class="poi-meta">2027-03-13 11:00–12:00 &middot; 2027 &middot; edu</div>
+    <div class="poi-meta">updated 2026-12-30T11:00:00-06:00</div>
+  </div>
+<div class="poi">
+    <div><strong>event PP1163803</strong> <span class="poi-meta">mock-edu-times-pp1163803</span></div>
+    <div class="poi-meta">2027-03-13 13:30–14:30 &middot; 2027 &middot; edu</div>
+    <div class="poi-meta">updated 2026-12-30T11:00:00-06:00</div>
+  </div>
+<div class="poi">
+    <div><strong>event OE47267</strong> <span class="poi-meta">mock-edu-times-oe47267</span></div>
+    <div class="poi-meta">2027-03-13 17:00–no published end time &middot; 2027 &middot; edu</div>
+    <div class="poi-meta">updated 2026-12-30T11:00:00-06:00</div>
+  </div>
+<div class="poi">
+    <div><strong>event PP1163808</strong> <span class="poi-meta">mock-edu-times-pp1163808</span></div>
+    <div class="poi-meta">2027-03-14 09:00–10:00 &middot; 2027 &middot; edu</div>
+    <div class="poi-meta">updated 2026-12-30T11:00:00-06:00</div>
+  </div>
+<div class="poi">
+    <div><strong>event PP1163809</strong> <span class="poi-meta">mock-edu-times-pp1163809</span></div>
+    <div class="poi-meta">2027-03-14 14:00–15:30 &middot; 2027 &middot; edu</div>
+    <div class="poi-meta">updated 2026-12-30T11:00:00-06:00</div>
+  </div>
+<div class="poi">
+    <div><strong>event PP1163850</strong> <span class="poi-meta">mock-edu-times-pp1163850</span></div>
+    <div class="poi-meta">2027-03-15 10:00–11:00 &middot; 2027 &middot; edu</div>
+    <div class="poi-meta">updated 2026-12-30T11:00:00-06:00</div>
+  </div>
+<div class="poi">
+    <div><strong>event PP1168005</strong> <span class="poi-meta">mock-edu-times-pp1168005</span></div>
+    <div class="poi-meta">2027-03-15 15:00–16:00 &middot; 2027 &middot; edu</div>
+    <div class="poi-meta">updated 2026-12-30T11:00:00-06:00</div>
+  </div>
+<div class="poi">
+    <div><strong>event PP1168013</strong> <span class="poi-meta">mock-edu-times-pp1168013</span></div>
+    <div class="poi-meta">2027-03-16 09:30–11:00 &middot; 2027 &middot; edu</div>
+    <div class="poi-meta">updated 2026-12-30T11:00:00-06:00</div>
   </div>
   </section>
 </body>
