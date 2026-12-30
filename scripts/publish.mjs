@@ -32,6 +32,9 @@ const BANNER_FIELDS = ['id', 'title', 'description', 'backgroundColor', 'imageUr
 const SPONSOR_FIELDS = ['id', 'name', 'logoUrl', 'linkUrl', 'order', 'badges']
 const POI_FIELDS = ['id', 'name', 'categories', 'year', 'scopes', 'latitude', 'longitude', 'activeFrom', 'activeTo', 'iconUrl', 'description', 'order']
 const CLOSURE_FIELDS = ['id', 'name', 'extent', 'year', 'scopes', 'path', 'windows', 'updatedAt', 'description', 'order']
+const SHUTTLE_ROUTE_FIELDS = ['id', 'name', 'year', 'scopes', 'path', 'stopIds', 'color', 'windows', 'updatedAt', 'description', 'order']
+const SHUTTLE_STOP_FIELDS = ['id', 'name', 'year', 'scopes', 'latitude', 'longitude', 'routeIds', 'updatedAt', 'description', 'order']
+const LINK_FIELDS = ['id', 'eventId', 'kind', 'label', 'url', 'year', 'scopes', 'updatedAt', 'order']
 
 /** `pois` is optional in a draft — a document written before the POI contract still publishes. */
 function draftPoiEntries(draft) {
@@ -43,17 +46,34 @@ function draftClosureEntries(draft) {
   return Array.isArray(draft?.closures?.entries) ? draft.closures.entries : []
 }
 
+/** `shuttles` is optional in a draft, and has two lists rather than one. */
+function draftShuttleRoutes(draft) {
+  return Array.isArray(draft?.shuttles?.routes) ? draft.shuttles.routes : []
+}
+
+function draftShuttleStops(draft) {
+  return Array.isArray(draft?.shuttles?.stops) ? draft.shuttles.stops : []
+}
+
+/** `links` is optional in a draft, exactly as `pois` and `closures` were. */
+function draftLinkEntries(draft) {
+  return Array.isArray(draft?.links?.entries) ? draft.links.entries : []
+}
+
 /**
- * A closure's `updatedAt` is **authored**, not stamped: it is the "last updated" line the
- * closure detail sheet shows the attendee ("Friday, March 12, 2027 9:41 AM"), which only
- * the person editing the closure knows. Every other section's `updatedAt` is stamped by
- * {@link stampUpdatedAt} as the image cache-busting contract `buildImageSource` depends on
- * (content-image.ts) — closures carry no image, so they need no such stamp, and running
- * them through it would overwrite real content with a publish time. The field is therefore
- * passed through untouched, and a change to it does bump the document's revision.
+ * **Authored `updatedAt`, not stamped**, and the rule is one line: `stampUpdatedAt` exists
+ * only for the image cache-busting contract `buildImageSource` depends on (content-image.ts),
+ * so a section that carries no image is never stamped. `closures`, `shuttles` and `links` all
+ * carry none.
+ *
+ * For a closure the field is also content in its own right — the "last updated" line the detail
+ * sheet shows the attendee ("Friday, March 12, 2027 9:41 AM"), which only the editor knows — so
+ * stamping it would replace real content with a publish time. For routes, stops and links it is
+ * the editor's own freshness signal. In every case the field is passed through untouched, and a
+ * change to it does bump the document's revision.
  */
-function rewriteClosure(closure) {
-  return {...pick(closure, CLOSURE_FIELDS), order: closure.order ?? 0}
+function rewriteAuthored(item, fields) {
+  return {...pick(item, fields), order: item.order ?? 0}
 }
 
 function pick(obj, fields) {
@@ -123,6 +143,9 @@ function serialize(doc) {
   const majorSponsors = doc.sponsors.majorSponsors.map(item => pick(item, [...SPONSOR_FIELDS, 'updatedAt']))
   const poiEntries = (doc.pois?.entries ?? []).map(item => pick(item, [...POI_FIELDS, 'updatedAt']))
   const closureEntries = (doc.closures?.entries ?? []).map(item => pick(item, CLOSURE_FIELDS))
+  const shuttleRoutes = (doc.shuttles?.routes ?? []).map(item => pick(item, SHUTTLE_ROUTE_FIELDS))
+  const shuttleStops = (doc.shuttles?.stops ?? []).map(item => pick(item, SHUTTLE_STOP_FIELDS))
+  const linkEntries = (doc.links?.entries ?? []).map(item => pick(item, LINK_FIELDS))
   return {
     revision: doc.revision,
     updatedAt: doc.updatedAt,
@@ -140,6 +163,13 @@ function serialize(doc) {
     },
     closures: {
       entries: [...closureEntries].sort(byOrderThenId),
+    },
+    shuttles: {
+      routes: [...shuttleRoutes].sort(byOrderThenId),
+      stops: [...shuttleStops].sort(byOrderThenId),
+    },
+    links: {
+      entries: [...linkEntries].sort(byOrderThenId),
     },
   }
 }
@@ -179,7 +209,10 @@ export function publish({
     iconUrl: resolveImageRef(poi.iconUrl ?? null, assetsDir, outImagesDir, warnings),
   })
   const rewrittenPoiEntries = draftPoiEntries(draft).map(rewritePoi)
-  const rewrittenClosureEntries = draftClosureEntries(draft).map(rewriteClosure)
+  const rewrittenClosureEntries = draftClosureEntries(draft).map(closure => rewriteAuthored(closure, CLOSURE_FIELDS))
+  const rewrittenShuttleRoutes = draftShuttleRoutes(draft).map(route => rewriteAuthored(route, SHUTTLE_ROUTE_FIELDS))
+  const rewrittenShuttleStops = draftShuttleStops(draft).map(stop => rewriteAuthored(stop, SHUTTLE_STOP_FIELDS))
+  const rewrittenLinkEntries = draftLinkEntries(draft).map(link => rewriteAuthored(link, LINK_FIELDS))
 
   const previousClubhouseBanners = previous?.banners?.clubhouse ?? []
   const previousLoggedOutBanners = previous?.banners?.loggedOut ?? []
@@ -187,7 +220,13 @@ export function publish({
   const previousMasterSponsors = previous?.sponsors?.masterSponsors ?? []
   const previousMajorSponsors = previous?.sponsors?.majorSponsors ?? []
   const previousPoiEntries = previous?.pois?.entries ?? []
+  // An absent section in the previous document normalises to an empty one here, which is what
+  // makes adding an empty section to a draft a no-op: the candidate and the previous document
+  // compare byte-identical, so nothing publishes and the live revision stands.
   const previousClosureEntries = previous?.closures?.entries ?? []
+  const previousShuttleRoutes = previous?.shuttles?.routes ?? []
+  const previousShuttleStops = previous?.shuttles?.stops ?? []
+  const previousLinkEntries = previous?.links?.entries ?? []
 
   const stampedClubhouseBanners = stampUpdatedAt(rewrittenClubhouseBanners, previousClubhouseBanners, BANNER_FIELDS, now)
   const stampedLoggedOutBanners = stampUpdatedAt(rewrittenLoggedOutBanners, previousLoggedOutBanners, BANNER_FIELDS, now)
@@ -199,8 +238,10 @@ export function publish({
   const stampedPoiEntries = stampUpdatedAt(rewrittenPoiEntries, previousPoiEntries, POI_FIELDS, now)
   const stampedPois = {entries: stampedPoiEntries}
   const closures = {entries: rewrittenClosureEntries}
+  const shuttles = {routes: rewrittenShuttleRoutes, stops: rewrittenShuttleStops}
+  const links = {entries: rewrittenLinkEntries}
 
-  const candidate = {revision: 0, updatedAt: now, banners: stampedBanners, sponsors: stampedSponsors, pois: stampedPois, closures}
+  const candidate = {revision: 0, updatedAt: now, banners: stampedBanners, sponsors: stampedSponsors, pois: stampedPois, closures, shuttles, links}
   const previousForCompare = {
     revision: 0,
     updatedAt: now,
@@ -208,6 +249,8 @@ export function publish({
     sponsors: {masterSponsors: previousMasterSponsors, majorSponsors: previousMajorSponsors},
     pois: {entries: previousPoiEntries},
     closures: {entries: previousClosureEntries},
+    shuttles: {routes: previousShuttleRoutes, stops: previousShuttleStops},
+    links: {entries: previousLinkEntries},
   }
   const unchanged = previous != null && JSON.stringify(withoutRevisionMetadata(candidate)) === JSON.stringify(withoutRevisionMetadata(previousForCompare))
 
@@ -216,7 +259,7 @@ export function publish({
   }
 
   const revision = (previous?.revision ?? 0) + 1
-  const document = serialize({revision, updatedAt: now, banners: stampedBanners, sponsors: stampedSponsors, pois: stampedPois, closures})
+  const document = serialize({revision, updatedAt: now, banners: stampedBanners, sponsors: stampedSponsors, pois: stampedPois, closures, shuttles, links})
 
   return {unchanged: false, document}
 }

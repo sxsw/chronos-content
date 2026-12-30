@@ -489,5 +489,164 @@
         "order": 2
       }
     ]
+  },
+  "shuttles": {
+    "routes": [
+      {
+        "id": "mock-route-downtown-loop",
+        "name": "Mock Downtown Loop",
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "path": [
+          [30.2636, -97.7391],
+          [30.2615, -97.7384],
+          [30.2588, -97.7375],
+          [30.2602, -97.7521],
+          [30.2669, -97.7342],
+          [30.2636, -97.7391]
+        ],
+        "stopIds": [
+          "mock-stop-convention-center",
+          "mock-stop-rainey-street",
+          "mock-stop-palmer-events-center",
+          "mock-stop-east-sixth"
+        ],
+        "color": "#2E9E5B",
+        "windows": [
+          {"date": "2027-03-16", "from": "07:00", "to": "23:00"},
+          {"date": "2027-03-17", "from": "07:00", "to": "23:00"},
+          {"date": "2027-03-18", "from": "18:00", "to": "02:00"}
+        ],
+        "updatedAt": "2027-03-12T09:41:00-05:00",
+        "description": "Mock data. A bent polyline that returns to its first point, four stops, and a late window where to <= from (it runs past midnight).",
+        "order": 0
+      },
+      {
+        "id": "mock-route-airport-express",
+        "name": "Mock Airport Express",
+        "year": 2027,
+        "scopes": ["sxsw", "edu"],
+        "path": [
+          [30.2636, -97.7391],
+          [30.2461, -97.7222],
+          [30.2187, -97.6903],
+          [30.1975, -97.6664]
+        ],
+        "stopIds": ["mock-stop-convention-center", "mock-stop-airport-terminal"],
+        "updatedAt": "2027-03-12T09:41:00-05:00",
+        "description": "Mock data. No color and no windows: both are optional, so this is the route that exercises their absence.",
+        "order": 1
+      }
+    ],
+    "stops": [
+      {
+        "id": "mock-stop-convention-center",
+        "name": "Mock Stop — Convention Center",
+        "year": 2027,
+        "scopes": ["sxsw", "edu"],
+        "latitude": 30.2636,
+        "longitude": -97.7391,
+        "routeIds": ["mock-route-downtown-loop", "mock-route-airport-express"],
+        "updatedAt": "2027-03-12T09:41:00-05:00",
+        "description": "Mock data. One stop served by two routes, which is why routeIds is a list.",
+        "order": 0
+      },
+      {
+        "id": "mock-stop-rainey-street",
+        "name": "Mock Stop — Rainey Street",
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2588,
+        "longitude": -97.7375,
+        "routeIds": ["mock-route-downtown-loop"],
+        "updatedAt": "2027-03-12T09:41:00-05:00",
+        "description": "Mock data.",
+        "order": 1
+      },
+      {
+        "id": "mock-stop-palmer-events-center",
+        "name": "Mock Stop — Palmer Events Center",
+        "year": 2027,
+        "scopes": ["sxsw", "edu"],
+        "latitude": 30.2602,
+        "longitude": -97.7521,
+        "routeIds": ["mock-route-downtown-loop"],
+        "updatedAt": "2027-03-12T09:41:00-05:00",
+        "description": "Mock data.",
+        "order": 2
+      },
+      {
+        "id": "mock-stop-east-sixth",
+        "name": "Mock Stop — East 6th Street",
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2669,
+        "longitude": -97.7342,
+        "routeIds": ["mock-route-downtown-loop"],
+        "updatedAt": "2027-03-13T16:05:00-05:00",
+        "description": null,
+        "order": 3
+      },
+      {
+        "id": "mock-stop-airport-terminal",
+        "name": "Mock Stop — Airport Terminal",
+        "year": 2027,
+        "scopes": ["sxsw", "edu"],
+        "latitude": 30.1975,
+        "longitude": -97.6664,
+        "routeIds": ["mock-route-airport-express"],
+        "updatedAt": "2027-03-12T09:41:00-05:00",
+        "description": "Mock data. The furthest stop from downtown: inside the Austin bounds, well outside the festival footprint.",
+        "order": 4
+      }
+    ]
+  },
+  "links": {
+    "entries": [
+      {
+        "id": "mock-link-goodreads-ms65367",
+        "eventId": "MS65367",
+        "kind": "goodreads",
+        "label": "View on Goodreads",
+        "url": "https://www.goodreads.com/book/show/0000000-mock-title",
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "updatedAt": "2027-03-12T09:41:00-05:00",
+        "order": 0
+      },
+      {
+        "id": "mock-link-squadup-ms65368",
+        "eventId": "MS65368",
+        "kind": "squadup",
+        "label": "Get Tickets",
+        "url": "https://sxsw.squadup.com/events/0000000-mock-event",
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "updatedAt": "2027-03-12T09:41:00-05:00",
+        "order": 0
+      },
+      {
+        "id": "mock-link-sponsor-ms65370-lounge",
+        "eventId": "MS65370",
+        "kind": "sponsor",
+        "label": "Visit the Mock Sponsor Lounge",
+        "url": "https://example.com/mock-sponsor-lounge",
+        "year": 2027,
+        "scopes": ["sxsw", "edu"],
+        "updatedAt": "2027-03-12T09:41:00-05:00",
+        "order": 0
+      },
+      {
+        "id": "mock-link-sponsor-ms65370-offer",
+        "eventId": "MS65370",
+        "kind": "sponsor",
+        "label": "Mock Sponsor Offer",
+        "url": "https://example.com/mock-sponsor-offer",
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "updatedAt": "2027-03-13T16:05:00-05:00",
+        "order": 1
+      }
+    ]
   }
 }

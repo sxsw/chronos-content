@@ -6,6 +6,15 @@
 import {readFileSync, existsSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
 
+/**
+ * Every section this document may carry. Each one is **optional**: a consumer must tolerate a
+ * section being absent, not assume an empty one, because publish.mjs normalises an absent
+ * section to an empty one when it compares a candidate against the previous document — so
+ * adding an empty section never republishes anything, and the live document keeps whatever
+ * key set it had when it was last published for a real reason.
+ */
+export const TOP_LEVEL_SECTIONS = ['banners', 'sponsors', 'pois', 'closures', 'shuttles', 'links']
+
 export const ID_PATTERN = /^[a-z0-9-]+$/
 export const HEX_COLOR_PATTERN = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
 export const HTTPS_URL_PATTERN = /^https:\/\/\S+$/i
@@ -246,6 +255,74 @@ function inBounds(lon, lat) {
 }
 
 /**
+ * An **authored** `updatedAt`: a full ISO-8601 timestamp with an explicit offset and a real
+ * calendar date. Carried by every section publish does not stamp — `closures`, `shuttles`
+ * and `links` — because none of them holds an image, and `stampUpdatedAt` in publish.mjs
+ * exists for image cache-busting alone. A bare local time would be read in whatever zone the
+ * phone is set to, which for an out-of-town attendee is the wrong one.
+ */
+function validateAuthoredUpdatedAt(value, named, errors) {
+  const match = typeof value === 'string' ? ISO_OFFSET_PATTERN.exec(value) : null
+  if (!match || Number.isNaN(Date.parse(value)) || !isValidCalendarDate(Number(match[1]), Number(match[2]), Number(match[3]))) {
+    errors.push(
+      `${named}: updatedAt must be an ISO-8601 timestamp with an explicit offset and a real calendar date, e.g. "2027-03-12T09:41:00-05:00"`,
+    )
+  }
+}
+
+/** `order` defaults to 0 — absent is fine, a present non-number is not. */
+function validateDefaultedOrder(order, named, errors) {
+  if (order !== undefined && (typeof order !== 'number' || !Number.isFinite(order))) {
+    errors.push(`${named}: order must be a finite number (it defaults to 0 when absent)`)
+  }
+}
+
+/** The festival year a row belongs to. Layers and lists reset annually. */
+function validateFestivalYear(year, named, errors) {
+  if (!Number.isInteger(year) || year < MIN_POI_YEAR || year > MAX_POI_YEAR) {
+    errors.push(`${named}: year must be a whole festival year between ${MIN_POI_YEAR} and ${MAX_POI_YEAR}`)
+  }
+}
+
+/**
+ * The annual reset, identical in every year-stamped section: the app shows the newest year
+ * only, so a row from an older year is dead weight rather than a bug — a warning, never an
+ * error, so last year's data can sit in the document until someone deletes it.
+ */
+function warnOlderYears(entries, listName, warnings) {
+  const years = entries.filter(isPlainObject).map(item => item.year).filter(Number.isInteger)
+  const currentYear = years.length > 0 ? Math.max(...years) : null
+  if (currentYear === null) return
+  for (const [index, item] of entries.entries()) {
+    if (isPlainObject(item) && Number.isInteger(item.year) && item.year < currentYear) {
+      warnings.push(`${listName}[${index}] (${item.id ?? '?'}): year ${item.year} is older than ${currentYear} — it will not render this festival`)
+    }
+  }
+}
+
+/**
+ * `scopes` is the same rule in every section: a non-empty array of {@link POI_SCOPES},
+ * no default and no inferring. SXSW and SXSW EDU share many locations but not all, and
+ * nothing else in the data tells them apart, so every row says which festival(s) it is for.
+ */
+function validateScopes(scopes, named, errors) {
+  if (!Array.isArray(scopes) || scopes.length === 0) {
+    errors.push(`${named}: scopes must be a non-empty array (${POI_SCOPES.join(', ')})`)
+    return
+  }
+  const seen = new Set()
+  for (const scope of scopes) {
+    if (typeof scope !== 'string' || !POI_SCOPES.includes(scope)) {
+      errors.push(`${named}: scopes contains unknown value ${JSON.stringify(scope)} (expected one of: ${POI_SCOPES.join(', ')})`)
+    } else if (seen.has(scope)) {
+      errors.push(`${named}: scopes lists "${scope}" twice`)
+    } else {
+      seen.add(scope)
+    }
+  }
+}
+
+/**
  * Checks the flat `latitude`/`longitude` pair: shape, legal ranges, Austin bounds, and
  * the swapped-field case by name — the mistake a hand-filled spreadsheet invites, since
  * Austin's latitude (~30.26) reads as a plausible longitude and vice versa. A row that
@@ -384,25 +461,9 @@ function validatePoi(item, index, assetsDir, seenIds, errors, warnings, mock) {
     }
   }
 
-  const scopes = item.scopes
-  if (!Array.isArray(scopes) || scopes.length === 0) {
-    errors.push(`${named}: scopes must be a non-empty array (${POI_SCOPES.join(', ')})`)
-  } else {
-    const seen = new Set()
-    for (const scope of scopes) {
-      if (typeof scope !== 'string' || !POI_SCOPES.includes(scope)) {
-        errors.push(`${named}: scopes contains unknown value ${JSON.stringify(scope)} (expected one of: ${POI_SCOPES.join(', ')})`)
-      } else if (seen.has(scope)) {
-        errors.push(`${named}: scopes lists "${scope}" twice`)
-      } else {
-        seen.add(scope)
-      }
-    }
-  }
+  validateScopes(item.scopes, named, errors)
 
-  if (!Number.isInteger(item.year) || item.year < MIN_POI_YEAR || item.year > MAX_POI_YEAR) {
-    errors.push(`${named}: year must be a whole festival year between ${MIN_POI_YEAR} and ${MAX_POI_YEAR}`)
-  }
+  validateFestivalYear(item.year, named, errors)
 
   validateLatLon(item.latitude, item.longitude, named, errors)
 
@@ -451,13 +512,7 @@ function validatePois(poisField, assetsDir, errors, warnings, mock) {
   const years = entries.filter(isPlainObject).map(item => item.year).filter(Number.isInteger)
   const currentYear = years.length > 0 ? Math.max(...years) : null
 
-  if (currentYear !== null) {
-    for (const [index, item] of entries.entries()) {
-      if (isPlainObject(item) && Number.isInteger(item.year) && item.year < currentYear) {
-        warnings.push(`pois.entries[${index}] (${item.id ?? '?'}): year ${item.year} is older than ${currentYear} — it will not render this festival`)
-      }
-    }
-  }
+  warnOlderYears(entries, 'pois.entries', warnings)
 
   // The mobile lead's point (14 Dec): a category key with no records is a layer the app
   // can only ever draw empty. Worth saying out loud at authoring time — including the
@@ -508,7 +563,7 @@ function validatePois(poisField, assetsDir, errors, warnings, mock) {
  * section's path.
  */
 const CLOSURE_FIELDS = ['id', 'name', 'extent', 'year', 'scopes', 'path', 'windows', 'updatedAt', 'description', 'order']
-const CLOSURE_WINDOW_FIELDS = ['date', 'from', 'to']
+const DAY_WINDOW_FIELDS = ['date', 'from', 'to']
 
 /**
  * A closure path is **`[latitude, longitude]`, latitude first** — deliberately *not*
@@ -525,6 +580,32 @@ const CLOSURE_WINDOW_FIELDS = ['date', 'from', 'to']
  */
 export const MIN_CLOSURE_PATH_POINTS = 2
 
+/**
+ * One ordered `[latitude, longitude]` path. Shared by `closures` and by `shuttles.routes`
+ * — the shuttle contract reuses this format **verbatim** rather than copying it, so the
+ * two can never drift into different coordinate orders or different point minimums.
+ * `what` names the thing being drawn, so the "needs at least two points" error reads
+ * correctly for a street closure and for a shuttle route.
+ */
+function validatePath(path, named, errors, what) {
+  if (!Array.isArray(path)) {
+    errors.push(`${named}: path must be an array of [latitude, longitude] pairs (latitude first — this is not GeoJSON)`)
+    return
+  }
+  if (path.length < MIN_CLOSURE_PATH_POINTS) {
+    errors.push(`${named}: path has ${path.length} point(s) and needs at least ${MIN_CLOSURE_PATH_POINTS} — ${what}`)
+    return
+  }
+  path.forEach((point, pointIndex) => {
+    const pointLabel = `${named}: path[${pointIndex}]`
+    if (!Array.isArray(point) || point.length !== 2) {
+      errors.push(`${pointLabel} must be a two-element [latitude, longitude] pair (latitude first — this is not GeoJSON)`)
+      return
+    }
+    validateLatLon(point[0], point[1], pointLabel, errors)
+  })
+}
+
 /** A plain calendar date, `YYYY-MM-DD`. Captures the parts so the date can be round-tripped. */
 export const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 
@@ -532,8 +613,9 @@ export const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 export const LOCAL_TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/
 
 /**
- * One `{date, from, to}` window. Deliberately **not** an ISO timestamp with an offset,
- * unlike the POI `activeFrom`/`activeTo`:
+ * One `{date, from, to}` window, shared by a closure's active days and a shuttle route's
+ * service hours. Deliberately **not** an ISO timestamp with an offset, unlike the POI
+ * `activeFrom`/`activeTo`:
  *
  * - The app already owns festival time (`src/config/festival.ts`, `FESTIVAL_TZ`) and its
  *   standards (TIME1) forbid reading a festival time in the device's zone, so a date plus
@@ -544,23 +626,24 @@ export const LOCAL_TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/
  *   which. "06:00 on 2027-03-16" needs no such knowledge and cannot be an hour out.
  *
  * `to <= from` is **not** an error: it means the window crosses midnight and ends the next
- * day. Closures are routinely overnight ("closed to vehicles nightly", 18:00 to 02:00), so
- * rejecting it would reject the normal case.
+ * day. Closures are routinely overnight ("closed to vehicles nightly", 18:00 to 02:00) and
+ * so are the late shuttles that run festival-goers home, so rejecting it would reject the
+ * normal case.
  *
  * The date must be a *real* calendar date, checked by round-trip, because `Date.UTC` rolls
  * `2027-02-31` forward to March 3 rather than rejecting it. Its year must match the entry's
- * `year` — a hard error here, not the warning the POI rows get: a closure whose window sits
- * in the wrong year draws a line that is never active, and there is no legitimate reason for
- * a per-day window to fall outside its own festival year.
+ * `year` — a hard error here, not the warning the POI rows get: a closure or route whose
+ * window sits in the wrong year draws a line that is never active, and there is no
+ * legitimate reason for a per-day window to fall outside its own festival year.
  */
-function validateClosureWindow(window, label, entryYear, errors) {
+function validateDayWindow(window, label, entryYear, kindNoun, errors) {
   if (!isPlainObject(window)) {
     errors.push(`${label}: must be an object with date, from and to`)
     return
   }
 
   for (const key of Object.keys(window)) {
-    if (!CLOSURE_WINDOW_FIELDS.includes(key)) errors.push(`${label}: unknown field "${key}"`)
+    if (!DAY_WINDOW_FIELDS.includes(key)) errors.push(`${label}: unknown field "${key}"`)
   }
 
   const match = typeof window.date === 'string' ? DATE_PATTERN.exec(window.date) : null
@@ -568,7 +651,7 @@ function validateClosureWindow(window, label, entryYear, errors) {
   if (!match || !isValidCalendarDate(year, Number(match[2]), Number(match[3]))) {
     errors.push(`${label}: date must be a real calendar date written YYYY-MM-DD, e.g. "2027-03-16"`)
   } else if (Number.isInteger(entryYear) && year !== entryYear) {
-    errors.push(`${label}: date "${window.date}" falls in ${year} but the closure's year is ${entryYear}`)
+    errors.push(`${label}: date "${window.date}" falls in ${year} but the ${kindNoun}'s year is ${entryYear}`)
   }
 
   for (const field of ['from', 'to']) {
@@ -621,70 +704,25 @@ function validateClosure(item, index, seenIds, errors, mock) {
     errors.push(`${named}: description must be null or a string`)
   }
 
-  const scopes = item.scopes
-  if (!Array.isArray(scopes) || scopes.length === 0) {
-    errors.push(`${named}: scopes must be a non-empty array (${POI_SCOPES.join(', ')})`)
-  } else {
-    const seen = new Set()
-    for (const scope of scopes) {
-      if (typeof scope !== 'string' || !POI_SCOPES.includes(scope)) {
-        errors.push(`${named}: scopes contains unknown value ${JSON.stringify(scope)} (expected one of: ${POI_SCOPES.join(', ')})`)
-      } else if (seen.has(scope)) {
-        errors.push(`${named}: scopes lists "${scope}" twice`)
-      } else {
-        seen.add(scope)
-      }
-    }
-  }
+  validateScopes(item.scopes, named, errors)
 
-  if (!Number.isInteger(item.year) || item.year < MIN_POI_YEAR || item.year > MAX_POI_YEAR) {
-    errors.push(`${named}: year must be a whole festival year between ${MIN_POI_YEAR} and ${MAX_POI_YEAR}`)
-  }
+  validateFestivalYear(item.year, named, errors)
 
-  const path = item.path
-  if (!Array.isArray(path)) {
-    errors.push(`${named}: path must be an array of [latitude, longitude] pairs (latitude first — this is not GeoJSON)`)
-  } else if (path.length < MIN_CLOSURE_PATH_POINTS) {
-    errors.push(
-      `${named}: path has ${path.length} point(s) and needs at least ${MIN_CLOSURE_PATH_POINTS} — a closure is a line along the street centreline, not a pin (the map pin is the path's midpoint)`,
-    )
-  } else {
-    path.forEach((point, pointIndex) => {
-      const pointLabel = `${named}: path[${pointIndex}]`
-      if (!Array.isArray(point) || point.length !== 2) {
-        errors.push(`${pointLabel} must be a two-element [latitude, longitude] pair (latitude first — this is not GeoJSON)`)
-        return
-      }
-      validateLatLon(point[0], point[1], pointLabel, errors)
-    })
-  }
+  validatePath(item.path, named, errors, 'a closure is a line along the street centreline, not a pin (the map pin is the path\'s midpoint)')
 
   const windows = item.windows
   if (!Array.isArray(windows) || windows.length === 0) {
     errors.push(`${named}: windows must be a non-empty array of {date, from, to} — one entry per day the closure applies`)
   } else {
-    windows.forEach((window, windowIndex) => validateClosureWindow(window, `${named}: windows[${windowIndex}]`, item.year, errors))
+    windows.forEach((window, windowIndex) => validateDayWindow(window, `${named}: windows[${windowIndex}]`, item.year, 'closure', errors))
   }
 
   // The "last updated" stamp the detail sheet shows ("Friday, March 12, 2027 9:41 AM").
   // Same rule and same pattern as the POI timestamps: a bare local time would be read in
   // whatever zone the phone is set to, which for an out-of-town attendee is the wrong one.
-  const updatedAt = item.updatedAt
-  const stampMatch = typeof updatedAt === 'string' ? ISO_OFFSET_PATTERN.exec(updatedAt) : null
-  if (
-    !stampMatch ||
-    Number.isNaN(Date.parse(updatedAt)) ||
-    !isValidCalendarDate(Number(stampMatch[1]), Number(stampMatch[2]), Number(stampMatch[3]))
-  ) {
-    errors.push(
-      `${named}: updatedAt must be an ISO-8601 timestamp with an explicit offset and a real calendar date, e.g. "2027-03-12T09:41:00-05:00"`,
-    )
-  }
+  validateAuthoredUpdatedAt(item.updatedAt, named, errors)
 
-  // `order` defaults to 0 — absent is fine, a present non-number is not.
-  if (item.order !== undefined && (typeof item.order !== 'number' || !Number.isFinite(item.order))) {
-    errors.push(`${named}: order must be a finite number (it defaults to 0 when absent)`)
-  }
+  validateDefaultedOrder(item.order, named, errors)
 }
 
 /**
@@ -713,17 +751,387 @@ function validateClosures(closuresField, errors, warnings, mock) {
 
   // Same annual reset as the POI layers: the app shows the newest year only, so an older
   // row is dead weight rather than a bug.
-  const years = entries.filter(isPlainObject).map(item => item.year).filter(Number.isInteger)
-  const currentYear = years.length > 0 ? Math.max(...years) : null
-  if (currentYear !== null) {
-    for (const [index, item] of entries.entries()) {
-      if (isPlainObject(item) && Number.isInteger(item.year) && item.year < currentYear) {
-        warnings.push(`closures.entries[${index}] (${item.id ?? '?'}): year ${item.year} is older than ${currentYear} — it will not render this festival`)
-      }
-    }
-  }
+  warnOlderYears(entries, 'closures.entries', warnings)
 
   return entries
+}
+
+// ---------------------------------------------------------------------------
+// Shuttles (`shuttles`)
+// ---------------------------------------------------------------------------
+
+/**
+ * **This shape is invented, and that is on the record.** The ladder was walked on
+ * 2026-12-30 and came up empty: `shuttles`, `shuttle_routes`, `shuttle_stops`, `transport`
+ * and `transportation` all answer 404 on the 2027 mobile API, the 2026 mobile API and the
+ * web API, on both `https://staging-schedule.sxsw.com` and `https://schedule.sxsw.com`.
+ * There is no live response to derive a shape from, so this contract is designed here and
+ * SXSW's eventual feed will be converted into it, not the other way round.
+ *
+ * What *is* evidence is the drawing. Figma `2910:80050` draws a shuttle route as a
+ * **polyline with stop pins**, exactly as the street-closure screens draw a closure. So the
+ * geometry is the `closures` `path` format **verbatim** — the same {@link validatePath},
+ * the same `[latitude, longitude]` order (latitude first, deliberately not GeoJSON), the
+ * same two-point minimum, the same Austin bounds — rather than a second coordinate format
+ * in one document.
+ *
+ * Two lists, not one: a stop is a point that several routes call at, and a route is a line
+ * that calls at several stops, so neither nests inside the other without duplicating the
+ * other. They cross-reference by id, and both directions are validated — see
+ * {@link validateShuttleCrossReferences}.
+ *
+ * **Live vehicle positions are out of scope.** Real-time GPS is a streaming feed, not
+ * published content: this file is rebuilt by a workflow and cached by a CDN for about ten
+ * minutes, so a bus position published here would always be a lie. Nothing in `shuttles`
+ * ever describes where a vehicle is right now.
+ */
+const SHUTTLE_ROUTE_FIELDS = ['id', 'name', 'year', 'scopes', 'path', 'stopIds', 'color', 'windows', 'updatedAt', 'description', 'order']
+const SHUTTLE_STOP_FIELDS = ['id', 'name', 'year', 'scopes', 'latitude', 'longitude', 'routeIds', 'updatedAt', 'description', 'order']
+
+/** A route runs between places: one stop is a truncated export, not a route. */
+export const MIN_ROUTE_STOPS = 2
+
+/** A stop nobody's route calls at is unreachable, so every stop names at least one route. */
+export const MIN_STOP_ROUTES = 1
+
+/**
+ * One `stopIds`/`routeIds` list: an array of ids, no duplicates, at least `minimum` of them.
+ * Membership (does the id name something in this document?) is checked separately, once both
+ * lists are known.
+ */
+function validateIdList(value, named, field, minimum, errors) {
+  if (!Array.isArray(value)) {
+    errors.push(`${named}: ${field} must be an array of ids`)
+    return []
+  }
+  if (value.length < minimum) {
+    errors.push(`${named}: ${field} lists ${value.length} id(s) and needs at least ${minimum}`)
+  }
+  const seen = new Set()
+  for (const id of value) {
+    if (typeof id !== 'string' || id.length === 0 || !ID_PATTERN.test(id)) {
+      errors.push(`${named}: ${field} contains ${JSON.stringify(id)}, which is not an id matching ${ID_PATTERN}`)
+    } else if (seen.has(id)) {
+      errors.push(`${named}: ${field} lists "${id}" twice`)
+    } else {
+      seen.add(id)
+    }
+  }
+  return value.filter(id => typeof id === 'string')
+}
+
+/** Service hours: the same per-day `{date, from, to}` window a closure uses, and optional. */
+function validateServiceWindows(windows, named, entryYear, errors) {
+  if (windows === undefined || windows === null) return
+  if (!Array.isArray(windows) || windows.length === 0) {
+    errors.push(
+      `${named}: windows must be absent, null, or a non-empty array of {date, from, to} — one entry per day the route runs (absent means no published service hours, an empty array says nothing at all)`,
+    )
+    return
+  }
+  windows.forEach((window, windowIndex) => validateDayWindow(window, `${named}: windows[${windowIndex}]`, entryYear, 'route', errors))
+}
+
+function validateShuttleRoute(item, index, seenIds, errors, mock) {
+  const label = `shuttles.routes[${index}]`
+
+  if (!isPlainObject(item)) {
+    errors.push(`${label}: must be an object`)
+    return
+  }
+
+  for (const key of Object.keys(item)) {
+    if (!SHUTTLE_ROUTE_FIELDS.includes(key)) errors.push(`${label}: unknown field "${key}"`)
+  }
+
+  validateShuttleId(item.id, label, seenIds, errors, mock)
+
+  const named = `${label} (${typeof item.id === 'string' ? item.id : '?'})`
+
+  if (typeof item.name !== 'string' || item.name.length === 0) {
+    errors.push(`${named}: name must be a non-empty string (the route's own name, e.g. "Downtown Loop")`)
+  }
+
+  if (item.description !== null && item.description !== undefined && typeof item.description !== 'string') {
+    errors.push(`${named}: description must be null or a string`)
+  }
+
+  validateScopes(item.scopes, named, errors)
+  validateFestivalYear(item.year, named, errors)
+  validatePath(item.path, named, errors, 'a shuttle route is a line along the streets it runs, not a pin (Figma 2910:80050 draws a polyline)')
+  validateIdList(item.stopIds, named, 'stopIds', MIN_ROUTE_STOPS, errors)
+
+  // Optional: null or absent means the app uses its own route colour. The same #rgb/#rrggbb
+  // rule a banner's backgroundColor gets, so there is one colour format in the document.
+  if (item.color !== null && item.color !== undefined && (typeof item.color !== 'string' || !HEX_COLOR_PATTERN.test(item.color))) {
+    errors.push(`${named}: color must be absent, null, or a #rgb/#rrggbb hex string — null means the app uses its own route colour`)
+  }
+
+  validateServiceWindows(item.windows, named, item.year, errors)
+  validateAuthoredUpdatedAt(item.updatedAt, named, errors)
+  validateDefaultedOrder(item.order, named, errors)
+}
+
+function validateShuttleStop(item, index, seenIds, errors, mock) {
+  const label = `shuttles.stops[${index}]`
+
+  if (!isPlainObject(item)) {
+    errors.push(`${label}: must be an object`)
+    return
+  }
+
+  for (const key of Object.keys(item)) {
+    if (!SHUTTLE_STOP_FIELDS.includes(key)) errors.push(`${label}: unknown field "${key}"`)
+  }
+
+  validateShuttleId(item.id, label, seenIds, errors, mock)
+
+  const named = `${label} (${typeof item.id === 'string' ? item.id : '?'})`
+
+  if (typeof item.name !== 'string' || item.name.length === 0) {
+    errors.push(`${named}: name must be a non-empty string (what the attendee reads on the pin, e.g. "Convention Center")`)
+  }
+
+  if (item.description !== null && item.description !== undefined && typeof item.description !== 'string') {
+    errors.push(`${named}: description must be null or a string`)
+  }
+
+  validateScopes(item.scopes, named, errors)
+  validateFestivalYear(item.year, named, errors)
+
+  // A stop is a point, exactly like a POI: flat latitude/longitude, Austin bounds a hard
+  // error, a swapped pair named as such.
+  validateLatLon(item.latitude, item.longitude, named, errors)
+
+  validateIdList(item.routeIds, named, 'routeIds', MIN_STOP_ROUTES, errors)
+  validateAuthoredUpdatedAt(item.updatedAt, named, errors)
+  validateDefaultedOrder(item.order, named, errors)
+}
+
+/**
+ * Route and stop ids share **one** namespace. `stopIds` and `routeIds` reference by bare id,
+ * so an id that is both a route and a stop makes every cross-reference ambiguous to read even
+ * though the lists would resolve it by position.
+ */
+function validateShuttleId(id, label, seenIds, errors, mock) {
+  if (typeof id !== 'string' || id.length === 0 || !ID_PATTERN.test(id)) {
+    errors.push(`${label}: id must be a non-empty string matching ${ID_PATTERN}`)
+  } else if (seenIds.has(id)) {
+    errors.push(`${label}: duplicate id "${id}" within shuttles — route and stop ids share one namespace, because stopIds and routeIds reference by bare id`)
+  } else {
+    seenIds.add(id)
+  }
+  validateIdPrefix(id, label, mock, errors)
+}
+
+/**
+ * Referential integrity, in both directions, as a hard **error** — the run fails and nothing
+ * publishes:
+ *
+ * - A `stopIds` entry naming no stop in this document, or a `routeIds` entry naming no route,
+ *   is a **dangling reference**. The app would draw a route whose pins are missing, or a pin
+ *   that belongs to nothing, and neither failure says why on a phone.
+ * - The two directions must also **agree**. `stopIds` and `routeIds` are the same fact written
+ *   twice — the redundancy is there so a consumer can walk either way without building an index
+ *   — and two copies of one fact are free to disagree. A route listing a stop that does not list
+ *   the route back is reported once, from the route's side, naming both.
+ */
+function validateShuttleCrossReferences(routes, stops, errors) {
+  const routesById = new Map(routes.filter(r => isPlainObject(r) && typeof r.id === 'string').map(r => [r.id, r]))
+  const stopsById = new Map(stops.filter(s => isPlainObject(s) && typeof s.id === 'string').map(s => [s.id, s]))
+
+  routes.forEach((route, index) => {
+    if (!isPlainObject(route) || !Array.isArray(route.stopIds)) return
+    const named = `shuttles.routes[${index}] (${typeof route.id === 'string' ? route.id : '?'})`
+    for (const stopId of route.stopIds) {
+      if (typeof stopId !== 'string') continue
+      const stop = stopsById.get(stopId)
+      if (stop === undefined) {
+        errors.push(`${named}: stopIds names "${stopId}", which is not a stop in shuttles.stops — a route cannot reference a stop this document does not carry`)
+        continue
+      }
+      if (typeof route.id === 'string' && Array.isArray(stop.routeIds) && !stop.routeIds.includes(route.id)) {
+        errors.push(
+          `${named}: stopIds names "${stopId}" but that stop's routeIds does not name "${route.id}" back — the two directions are the same fact written twice and must agree`,
+        )
+      }
+    }
+  })
+
+  stops.forEach((stop, index) => {
+    if (!isPlainObject(stop) || !Array.isArray(stop.routeIds)) return
+    const named = `shuttles.stops[${index}] (${typeof stop.id === 'string' ? stop.id : '?'})`
+    for (const routeId of stop.routeIds) {
+      if (typeof routeId !== 'string') continue
+      if (!routesById.has(routeId)) {
+        errors.push(`${named}: routeIds names "${routeId}", which is not a route in shuttles.routes — a stop cannot reference a route this document does not carry`)
+      }
+    }
+  })
+}
+
+/**
+ * Validates the optional `shuttles` section. Absent is fine and is the normal state — every
+ * consumer has to tolerate the section not being there at all, because publish normalises an
+ * absent section to an empty one and therefore never republishes a document just to add one.
+ */
+function validateShuttles(shuttlesField, errors, warnings, mock) {
+  if (shuttlesField === undefined) return
+
+  if (!isPlainObject(shuttlesField)) {
+    errors.push('shuttles must be an object with routes and stops arrays')
+    return
+  }
+  for (const key of Object.keys(shuttlesField)) {
+    if (key !== 'routes' && key !== 'stops') errors.push(`shuttles has unknown field "${key}"`)
+  }
+  const routes = shuttlesField.routes
+  const stops = shuttlesField.stops
+  if (!Array.isArray(routes)) errors.push('shuttles.routes must be an array')
+  if (!Array.isArray(stops)) errors.push('shuttles.stops must be an array')
+  if (!Array.isArray(routes) || !Array.isArray(stops)) return
+
+  const seenIds = new Set()
+  routes.forEach((item, index) => validateShuttleRoute(item, index, seenIds, errors, mock))
+  stops.forEach((item, index) => validateShuttleStop(item, index, seenIds, errors, mock))
+
+  validateShuttleCrossReferences(routes, stops, errors)
+
+  warnOlderYears(routes, 'shuttles.routes', warnings)
+  warnOlderYears(stops, 'shuttles.stops', warnings)
+}
+
+// ---------------------------------------------------------------------------
+// Event-level links (`links`)
+// ---------------------------------------------------------------------------
+
+/**
+ * The kinds of button an event can carry, as stable machine keys the app maps to a style and
+ * an icon — constrained the same way {@link POI_CATEGORIES} is, so a typo'd kind fails the run
+ * instead of rendering as a blank button. The three are the three known cases: the Goodreads
+ * button, the SquadUp link, and a generic sponsor button. Adding a fourth is a change here and
+ * in the app, deliberately: an unrecognised kind has no icon to draw.
+ */
+export const LINK_KINDS = ['goodreads', 'squadup', 'sponsor']
+
+/**
+ * **This shape is invented too, and for the same reason.** There is nowhere to read per-event
+ * links from (checked against staging on 2026-12-30):
+ *
+ * - The event feed carries no url or link field at all. Its fields are category, credentials,
+ *   date, end_time, entity_ids, event_type, featured, film_genre, focus_area, format, genre,
+ *   id, image, name, premiere_type, presented_by, publish_at, reservable, reservable_id,
+ *   screening_category, screening_section, start_time, subgenre, subtitle, thumbnail,
+ *   time_display, top_filter, track, type, updated_at, venue_id.
+ * - `/{year}/events/{id}/extras` carries audio fields only.
+ * - The entities feed carries `details`, `image_url`, `kind` and `name` only.
+ *
+ * `content.json`'s own `sponsors` entries already carry `linkUrl`, so **festival-level** sponsor
+ * links exist. What is missing is the **per-event** binding, which is what this section is: one
+ * entry binds one link to one event id.
+ */
+const LINK_FIELDS = ['id', 'eventId', 'kind', 'label', 'url', 'year', 'scopes', 'updatedAt', 'order']
+
+/**
+ * A Chronos event id is a **foreign key**, not an id authored here, so it deliberately does not
+ * go through {@link ID_PATTERN}: real ids are mixed case (`MS65367`, `PP1163007`, as the events
+ * feed and the app's share URLs show), and the lowercase-only pattern every id in this document
+ * uses would reject every one of them.
+ *
+ * There is no list of events in this document, so **the validator cannot check that the event
+ * exists** — only that the id is well formed. An entry naming an event the app does not have is
+ * dropped by the app, silently and by design: a link with no event has nothing to attach to.
+ */
+export const EVENT_ID_PATTERN = /^[A-Za-z0-9_-]+$/
+
+function validateLink(item, index, seenIds, seenTargets, errors, mock) {
+  const label = `links.entries[${index}]`
+
+  if (!isPlainObject(item)) {
+    errors.push(`${label}: must be an object`)
+    return
+  }
+
+  for (const key of Object.keys(item)) {
+    if (!LINK_FIELDS.includes(key)) errors.push(`${label}: unknown field "${key}"`)
+  }
+
+  const id = item.id
+  if (typeof id !== 'string' || id.length === 0 || !ID_PATTERN.test(id)) {
+    errors.push(`${label}: id must be a non-empty string matching ${ID_PATTERN}`)
+  } else if (seenIds.has(id)) {
+    errors.push(`${label}: duplicate id "${id}" within links.entries`)
+  } else {
+    seenIds.add(id)
+  }
+
+  validateIdPrefix(id, label, mock, errors)
+
+  const named = `${label} (${typeof id === 'string' ? id : '?'})`
+
+  if (typeof item.eventId !== 'string' || item.eventId.length === 0 || !EVENT_ID_PATTERN.test(item.eventId)) {
+    errors.push(
+      `${named}: eventId must be a non-empty Chronos event id matching ${EVENT_ID_PATTERN}, e.g. "MS65367" — it is the API's id, not an id authored here, so it is mixed case`,
+    )
+  }
+
+  if (typeof item.kind !== 'string' || !LINK_KINDS.includes(item.kind)) {
+    errors.push(`${named}: kind must be one of: ${LINK_KINDS.join(', ')} (found ${JSON.stringify(item.kind)}) — the app maps a kind to a button style and icon`)
+  }
+
+  if (typeof item.label !== 'string' || item.label.length === 0) {
+    errors.push(`${named}: label must be a non-empty string — it is the button's text, e.g. "View on Goodreads"`)
+  }
+
+  // https:// only, like every other URL in this document. A link-out opens a browser, and an
+  // http:// one is either refused by App Transport Security or downgraded in transit.
+  if (typeof item.url !== 'string' || !HTTPS_URL_PATTERN.test(item.url)) {
+    errors.push(`${named}: url must be an https:// URL`)
+  }
+
+  validateScopes(item.scopes, named, errors)
+  validateFestivalYear(item.year, named, errors)
+  validateAuthoredUpdatedAt(item.updatedAt, named, errors)
+  validateDefaultedOrder(item.order, named, errors)
+
+  // Two sponsor buttons on one event are legitimate, so (eventId, kind) may repeat. The same
+  // URL twice on the same event is not: it renders as two identical buttons, which is always a
+  // copy-paste rather than an intention.
+  if (typeof item.eventId === 'string' && typeof item.url === 'string') {
+    const target = `${item.eventId}\u0000${item.url}`
+    if (seenTargets.has(target)) {
+      errors.push(`${named}: event "${item.eventId}" already has a link to ${item.url} — the same URL twice on one event renders as two identical buttons`)
+    } else {
+      seenTargets.add(target)
+    }
+  }
+}
+
+/**
+ * Validates the optional `links` section. Absent is fine, and is what a consumer must tolerate
+ * — see {@link validateShuttles}.
+ */
+function validateLinks(linksField, errors, warnings, mock) {
+  if (linksField === undefined) return
+
+  if (!isPlainObject(linksField)) {
+    errors.push('links must be an object with an entries array')
+    return
+  }
+  for (const key of Object.keys(linksField)) {
+    if (key !== 'entries') errors.push(`links has unknown field "${key}"`)
+  }
+  if (!Array.isArray(linksField.entries)) {
+    errors.push('links.entries must be an array')
+    return
+  }
+
+  const entries = linksField.entries
+  const seenIds = new Set()
+  const seenTargets = new Set()
+  entries.forEach((item, index) => validateLink(item, index, seenIds, seenTargets, errors, mock))
+
+  warnOlderYears(entries, 'links.entries', warnings)
 }
 
 function validateItem(item, index, kind, fields, assetsDir, seenIds, errors, warnings) {
@@ -839,7 +1247,7 @@ export function validateDocument(doc, {assetsDir, mock = false}) {
   }
 
   for (const key of Object.keys(doc)) {
-    if (key !== 'banners' && key !== 'sponsors' && key !== 'pois' && key !== 'closures') {
+    if (!TOP_LEVEL_SECTIONS.includes(key)) {
       errors.push(`unknown top-level field "${key}"`)
     }
   }
@@ -848,10 +1256,12 @@ export function validateDocument(doc, {assetsDir, mock = false}) {
   }
 
   // Validated before the banners/sponsors early return, so a draft with a broken
-  // banners block still reports everything wrong with its POI and closure rows in the
-  // same run.
+  // banners block still reports everything wrong with its POI, closure, shuttle and link
+  // rows in the same run.
   const poiEntries = validatePois(doc.pois, assetsDir, errors, warnings, mock)
   validateClosures(doc.closures, errors, warnings, mock)
+  validateShuttles(doc.shuttles, errors, warnings, mock)
+  validateLinks(doc.links, errors, warnings, mock)
 
   const bannersField = doc.banners
   const clubhouseBanners = isPlainObject(bannersField) && Array.isArray(bannersField.clubhouse) ? bannersField.clubhouse : null
