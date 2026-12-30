@@ -597,6 +597,184 @@ test('a draft with no links section still publishes, as an empty entries array',
   assert.deepEqual(document.links, {entries: []})
 })
 
+// --- venue categories -----------------------------------------------------
+// Same hazard as every other section: publish.mjs rebuilds the payload from a field allowlist,
+// so these catch `venueCategories` being silently dropped — and pin its updatedAt as authored.
+
+function venueCategory(overrides = {}) {
+  return {
+    id: 'comedy-v0230',
+    venueId: 'V0230',
+    categories: ['comedy'],
+    year: 2027,
+    scopes: ['sxsw'],
+    updatedAt: '2026-12-30T11:00:00-06:00',
+    description: null,
+    order: 0,
+    ...overrides,
+  }
+}
+
+function draftWithVenueCategories(entries) {
+  return {
+    banners: {clubhouse: [], loggedOut: [], common: []},
+    sponsors: {masterSponsors: [], majorSponsors: []},
+    venueCategories: {entries},
+  }
+}
+
+test('the venueCategories section survives publish instead of being dropped by the allowlist', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const {document} = publish({draft: draftWithVenueCategories([venueCategory()]), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.equal(document.venueCategories.entries.length, 1)
+  assert.equal(document.venueCategories.entries[0].id, 'comedy-v0230')
+})
+
+test('every venue-category field survives publish, the venue id and categories included', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const entry = venueCategory({categories: ['activation', 'house'], scopes: ['sxsw', 'edu'], description: 'A hotel takeover'})
+  const {document} = publish({draft: draftWithVenueCategories([entry]), assetsDir, previous: null, outDir: makeOutDir()})
+  const published = document.venueCategories.entries[0]
+  for (const field of ['venueId', 'categories', 'year', 'scopes', 'description', 'order']) {
+    assert.deepEqual(published[field], entry[field], `${field} did not survive publish`)
+  }
+})
+
+test('a venue-category updatedAt is authored content and is never overwritten by the publish stamp', () => {
+  // stampUpdatedAt exists for image cache-busting (content-image.ts). This section carries no
+  // image, so the field is the editor's own, exactly as a closure's and a link's are.
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const {document} = publish({
+    draft: draftWithVenueCategories([venueCategory()]),
+    assetsDir,
+    previous: null,
+    outDir: makeOutDir(),
+    now: '2026-01-01T00:00:00.000Z',
+  })
+  assert.equal(document.venueCategories.entries[0].updatedAt, '2026-12-30T11:00:00-06:00')
+})
+
+test('an unchanged venueCategories draft is a no-op, and an edited one moves the revision', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const outDir = makeOutDir()
+  const first = publish({draft: draftWithVenueCategories([venueCategory()]), assetsDir, previous: null, outDir, now: '2026-01-01T00:00:00.000Z'})
+  const again = publish({draft: draftWithVenueCategories([venueCategory()]), assetsDir, previous: first.document, outDir, now: '2026-02-01T00:00:00.000Z'})
+  assert.equal(again.unchanged, true)
+
+  const edited = publish({
+    draft: draftWithVenueCategories([venueCategory({categories: ['merch']})]),
+    assetsDir,
+    previous: first.document,
+    outDir,
+    now: '2026-03-01T00:00:00.000Z',
+  })
+  assert.equal(edited.unchanged, false)
+  assert.equal(edited.document.revision, 2)
+})
+
+test('venue-category entries are sorted by (order, id) in the published document', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const entries = [venueCategory({id: 'v-b', order: 1}), venueCategory({id: 'v-z', order: 0}), venueCategory({id: 'v-a', order: 0})]
+  const {document} = publish({draft: draftWithVenueCategories(entries), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.deepEqual(document.venueCategories.entries.map(e => e.id), ['v-a', 'v-z', 'v-b'])
+})
+
+test('a venue category with no order is published as order 0 rather than undefined', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const entry = venueCategory()
+  delete entry.order
+  const {document} = publish({draft: draftWithVenueCategories([entry]), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.equal(document.venueCategories.entries[0].order, 0)
+})
+
+test('a draft with no venueCategories section still publishes, as an empty entries array', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const draft = {banners: {clubhouse: [], loggedOut: [], common: [banner()]}, sponsors: {masterSponsors: [], majorSponsors: []}}
+  const {document} = publish({draft, assetsDir, previous: null, outDir: makeOutDir()})
+  assert.deepEqual(document.venueCategories, {entries: []})
+})
+
+// --- EDU session times ----------------------------------------------------
+
+function eduTime(overrides = {}) {
+  return {
+    id: 'mock-edu-times-pp1163735',
+    eventId: 'PP1163735',
+    window: {date: '2027-03-13', from: '09:30', to: '10:30'},
+    year: 2027,
+    scopes: ['edu'],
+    updatedAt: '2026-12-30T11:00:00-06:00',
+    order: 0,
+    ...overrides,
+  }
+}
+
+function draftWithEduTimes(entries) {
+  return {
+    banners: {clubhouse: [], loggedOut: [], common: []},
+    sponsors: {masterSponsors: [], majorSponsors: []},
+    eduEventTimes: {entries},
+  }
+}
+
+test('the eduEventTimes section survives publish instead of being dropped by the allowlist', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const {document} = publish({draft: draftWithEduTimes([eduTime()]), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.equal(document.eduEventTimes.entries.length, 1)
+  assert.equal(document.eduEventTimes.entries[0].id, 'mock-edu-times-pp1163735')
+})
+
+test('the window survives publish whole, including an absent end time', () => {
+  // The window is the entry: a publish that flattened, re-ordered or dropped it would leave the
+  // Schedule with an entry and no time, which is exactly the state the section exists to escape.
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const entries = [eduTime(), eduTime({id: 'mock-edu-times-oe47267', eventId: 'OE47267', window: {date: '2027-03-13', from: '17:00'}, order: 1})]
+  const {document} = publish({draft: draftWithEduTimes(entries), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.deepEqual(document.eduEventTimes.entries[0].window, {date: '2027-03-13', from: '09:30', to: '10:30'})
+  assert.deepEqual(document.eduEventTimes.entries[1].window, {date: '2027-03-13', from: '17:00'})
+  for (const field of ['eventId', 'year', 'scopes']) {
+    assert.deepEqual(document.eduEventTimes.entries[0][field], entries[0][field], `${field} did not survive publish`)
+  }
+})
+
+test('an EDU session time updatedAt is authored content and is never overwritten by the publish stamp', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const {document} = publish({draft: draftWithEduTimes([eduTime()]), assetsDir, previous: null, outDir: makeOutDir(), now: '2026-01-01T00:00:00.000Z'})
+  assert.equal(document.eduEventTimes.entries[0].updatedAt, '2026-12-30T11:00:00-06:00')
+})
+
+test('an unchanged eduEventTimes draft is a no-op, and a retimed session moves the revision', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const outDir = makeOutDir()
+  const first = publish({draft: draftWithEduTimes([eduTime()]), assetsDir, previous: null, outDir, now: '2026-01-01T00:00:00.000Z'})
+  const again = publish({draft: draftWithEduTimes([eduTime()]), assetsDir, previous: first.document, outDir, now: '2026-02-01T00:00:00.000Z'})
+  assert.equal(again.unchanged, true)
+
+  const retimed = publish({
+    draft: draftWithEduTimes([eduTime({window: {date: '2027-03-14', from: '09:30', to: '10:30'}})]),
+    assetsDir,
+    previous: first.document,
+    outDir,
+    now: '2026-03-01T00:00:00.000Z',
+  })
+  assert.equal(retimed.unchanged, false)
+  assert.equal(retimed.document.revision, 2)
+})
+
+test('EDU session times are sorted by (order, id) in the published document', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const entries = [eduTime({id: 'e-b', order: 1}), eduTime({id: 'e-z', order: 0}), eduTime({id: 'e-a', order: 0})]
+  const {document} = publish({draft: draftWithEduTimes(entries), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.deepEqual(document.eduEventTimes.entries.map(e => e.id), ['e-a', 'e-z', 'e-b'])
+})
+
+test('a draft with no eduEventTimes section still publishes, as an empty entries array', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const draft = {banners: {clubhouse: [], loggedOut: [], common: [banner()]}, sponsors: {masterSponsors: [], majorSponsors: []}}
+  const {document} = publish({draft, assetsDir, previous: null, outDir: makeOutDir()})
+  assert.deepEqual(document.eduEventTimes, {entries: []})
+})
+
 // --- adding an empty section publishes nothing -------------------------------
 // This is why gh-pages' content.json is still revision 7 with only `banners` and
 // `sponsors`: the comparison normalises an absent section to an empty one, so a draft that
@@ -619,6 +797,8 @@ test('adding an empty section to a draft publishes nothing against a previous do
     closures: {entries: []},
     shuttles: {routes: [], stops: []},
     links: {entries: []},
+    venueCategories: {entries: []},
+    eduEventTimes: {entries: []},
   }
   const second = publish({draft: withEmptySections, assetsDir, previous, outDir, now: '2026-12-30T00:00:00.000Z'})
   assert.equal(second.unchanged, true)

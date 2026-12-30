@@ -35,6 +35,8 @@ const CLOSURE_FIELDS = ['id', 'name', 'extent', 'year', 'scopes', 'path', 'windo
 const SHUTTLE_ROUTE_FIELDS = ['id', 'name', 'year', 'scopes', 'path', 'stopIds', 'color', 'windows', 'updatedAt', 'description', 'order']
 const SHUTTLE_STOP_FIELDS = ['id', 'name', 'year', 'scopes', 'latitude', 'longitude', 'routeIds', 'updatedAt', 'description', 'order']
 const LINK_FIELDS = ['id', 'eventId', 'kind', 'label', 'url', 'year', 'scopes', 'updatedAt', 'order']
+const VENUE_CATEGORY_FIELDS = ['id', 'venueId', 'categories', 'year', 'scopes', 'updatedAt', 'description', 'order']
+const EDU_EVENT_TIME_FIELDS = ['id', 'eventId', 'window', 'year', 'scopes', 'updatedAt', 'order']
 
 /** `pois` is optional in a draft — a document written before the POI contract still publishes. */
 function draftPoiEntries(draft) {
@@ -60,17 +62,30 @@ function draftLinkEntries(draft) {
   return Array.isArray(draft?.links?.entries) ? draft.links.entries : []
 }
 
+/** `venueCategories` overlays the real venues feed; optional in a draft like every other section. */
+function draftVenueCategoryEntries(draft) {
+  return Array.isArray(draft?.venueCategories?.entries) ? draft.venueCategories.entries : []
+}
+
+/**
+ * `eduEventTimes` is optional too, and in `content.json` it is also always *empty* — the
+ * validator refuses a row there outright, so publish never has one to carry.
+ */
+function draftEduEventTimeEntries(draft) {
+  return Array.isArray(draft?.eduEventTimes?.entries) ? draft.eduEventTimes.entries : []
+}
+
 /**
  * **Authored `updatedAt`, not stamped**, and the rule is one line: `stampUpdatedAt` exists
  * only for the image cache-busting contract `buildImageSource` depends on (content-image.ts),
- * so a section that carries no image is never stamped. `closures`, `shuttles` and `links` all
- * carry none.
+ * so a section that carries no image is never stamped. `closures`, `shuttles`, `links`,
+ * `venueCategories` and `eduEventTimes` all carry none.
  *
  * For a closure the field is also content in its own right — the "last updated" line the detail
  * sheet shows the attendee ("Friday, March 12, 2027 9:41 AM"), which only the editor knows — so
- * stamping it would replace real content with a publish time. For routes, stops and links it is
- * the editor's own freshness signal. In every case the field is passed through untouched, and a
- * change to it does bump the document's revision.
+ * stamping it would replace real content with a publish time. For routes, stops, links, venue
+ * categories and EDU session times it is the editor's own freshness signal. In every case the
+ * field is passed through untouched, and a change to it does bump the document's revision.
  */
 function rewriteAuthored(item, fields) {
   return {...pick(item, fields), order: item.order ?? 0}
@@ -146,6 +161,8 @@ function serialize(doc) {
   const shuttleRoutes = (doc.shuttles?.routes ?? []).map(item => pick(item, SHUTTLE_ROUTE_FIELDS))
   const shuttleStops = (doc.shuttles?.stops ?? []).map(item => pick(item, SHUTTLE_STOP_FIELDS))
   const linkEntries = (doc.links?.entries ?? []).map(item => pick(item, LINK_FIELDS))
+  const venueCategoryEntries = (doc.venueCategories?.entries ?? []).map(item => pick(item, VENUE_CATEGORY_FIELDS))
+  const eduEventTimeEntries = (doc.eduEventTimes?.entries ?? []).map(item => pick(item, EDU_EVENT_TIME_FIELDS))
   return {
     revision: doc.revision,
     updatedAt: doc.updatedAt,
@@ -170,6 +187,12 @@ function serialize(doc) {
     },
     links: {
       entries: [...linkEntries].sort(byOrderThenId),
+    },
+    venueCategories: {
+      entries: [...venueCategoryEntries].sort(byOrderThenId),
+    },
+    eduEventTimes: {
+      entries: [...eduEventTimeEntries].sort(byOrderThenId),
     },
   }
 }
@@ -213,6 +236,8 @@ export function publish({
   const rewrittenShuttleRoutes = draftShuttleRoutes(draft).map(route => rewriteAuthored(route, SHUTTLE_ROUTE_FIELDS))
   const rewrittenShuttleStops = draftShuttleStops(draft).map(stop => rewriteAuthored(stop, SHUTTLE_STOP_FIELDS))
   const rewrittenLinkEntries = draftLinkEntries(draft).map(link => rewriteAuthored(link, LINK_FIELDS))
+  const rewrittenVenueCategoryEntries = draftVenueCategoryEntries(draft).map(entry => rewriteAuthored(entry, VENUE_CATEGORY_FIELDS))
+  const rewrittenEduEventTimeEntries = draftEduEventTimeEntries(draft).map(entry => rewriteAuthored(entry, EDU_EVENT_TIME_FIELDS))
 
   const previousClubhouseBanners = previous?.banners?.clubhouse ?? []
   const previousLoggedOutBanners = previous?.banners?.loggedOut ?? []
@@ -227,6 +252,8 @@ export function publish({
   const previousShuttleRoutes = previous?.shuttles?.routes ?? []
   const previousShuttleStops = previous?.shuttles?.stops ?? []
   const previousLinkEntries = previous?.links?.entries ?? []
+  const previousVenueCategoryEntries = previous?.venueCategories?.entries ?? []
+  const previousEduEventTimeEntries = previous?.eduEventTimes?.entries ?? []
 
   const stampedClubhouseBanners = stampUpdatedAt(rewrittenClubhouseBanners, previousClubhouseBanners, BANNER_FIELDS, now)
   const stampedLoggedOutBanners = stampUpdatedAt(rewrittenLoggedOutBanners, previousLoggedOutBanners, BANNER_FIELDS, now)
@@ -240,8 +267,21 @@ export function publish({
   const closures = {entries: rewrittenClosureEntries}
   const shuttles = {routes: rewrittenShuttleRoutes, stops: rewrittenShuttleStops}
   const links = {entries: rewrittenLinkEntries}
+  const venueCategories = {entries: rewrittenVenueCategoryEntries}
+  const eduEventTimes = {entries: rewrittenEduEventTimeEntries}
 
-  const candidate = {revision: 0, updatedAt: now, banners: stampedBanners, sponsors: stampedSponsors, pois: stampedPois, closures, shuttles, links}
+  const candidate = {
+    revision: 0,
+    updatedAt: now,
+    banners: stampedBanners,
+    sponsors: stampedSponsors,
+    pois: stampedPois,
+    closures,
+    shuttles,
+    links,
+    venueCategories,
+    eduEventTimes,
+  }
   const previousForCompare = {
     revision: 0,
     updatedAt: now,
@@ -251,6 +291,8 @@ export function publish({
     closures: {entries: previousClosureEntries},
     shuttles: {routes: previousShuttleRoutes, stops: previousShuttleStops},
     links: {entries: previousLinkEntries},
+    venueCategories: {entries: previousVenueCategoryEntries},
+    eduEventTimes: {entries: previousEduEventTimeEntries},
   }
   const unchanged = previous != null && JSON.stringify(withoutRevisionMetadata(candidate)) === JSON.stringify(withoutRevisionMetadata(previousForCompare))
 
@@ -259,7 +301,18 @@ export function publish({
   }
 
   const revision = (previous?.revision ?? 0) + 1
-  const document = serialize({revision, updatedAt: now, banners: stampedBanners, sponsors: stampedSponsors, pois: stampedPois, closures, shuttles, links})
+  const document = serialize({
+    revision,
+    updatedAt: now,
+    banners: stampedBanners,
+    sponsors: stampedSponsors,
+    pois: stampedPois,
+    closures,
+    shuttles,
+    links,
+    venueCategories,
+    eduEventTimes,
+  })
 
   return {unchanged: false, document}
 }
