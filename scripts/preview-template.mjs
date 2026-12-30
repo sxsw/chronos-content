@@ -74,8 +74,41 @@ function poiRow(poi) {
   </div>`
 }
 
+/**
+ * One closure row. The preview is a list, not a map, so the path is summarised by its
+ * point count and its endpoints — enough to confirm an edit landed and to spot a path
+ * that collapsed to a single point. Coordinates are shown `latitude, longitude`, the
+ * order this document stores them in (deliberately not GeoJSON's).
+ */
+function closureRow(closure) {
+  const path = Array.isArray(closure.path) ? closure.path : []
+  const point = p => (Array.isArray(p) && p.length === 2 ? `${p[0]}, ${p[1]}` : '—')
+  const pathText = path.length === 0 ? 'no path' : `${path.length} point(s): ${point(path[0])} → ${point(path[path.length - 1])}`
+  const windows = Array.isArray(closure.windows) ? closure.windows : []
+  const windowText =
+    windows.length === 0
+      ? 'no windows — never active'
+      : windows
+          .map(w => {
+            if (w === null || typeof w !== 'object') return '—'
+            const overnight = typeof w.from === 'string' && typeof w.to === 'string' && w.to <= w.from
+            return `${escapeHtml(String(w.date))} ${escapeHtml(String(w.from))}–${escapeHtml(String(w.to))}${overnight ? ' (next day)' : ''}`
+          })
+          .join(' &middot; ')
+  return `<div class="poi">
+    <div><strong>${escapeHtml(closure.name)}</strong> <span class="poi-meta">${escapeHtml(closure.id)}</span></div>
+    <div>${escapeHtml(closure.extent ?? '—')}</div>
+    <div class="poi-meta">${escapeHtml(pathText)} &middot; ${escapeHtml(String(closure.year))} &middot; ${escapeHtml(
+      Array.isArray(closure.scopes) ? closure.scopes.join('/') : '—',
+    )}</div>
+    <div class="poi-meta">${windowText}</div>
+    <div class="poi-meta">updated ${escapeHtml(String(closure.updatedAt ?? '—'))}</div>
+  </div>`
+}
+
 export function renderPreview(document, warnings = []) {
   const poiEntries = [...(document.pois?.entries ?? [])].sort(byOrderThenId)
+  const closureEntries = [...(document.closures?.entries ?? [])].sort(byOrderThenId)
   const clubhouseBanners = [...document.banners.clubhouse].sort(byOrderThenId)
   const loggedOutBanners = [...document.banners.loggedOut].sort(byOrderThenId)
   const commonBanners = [...document.banners.common].sort(byOrderThenId)
@@ -132,7 +165,7 @@ export function renderPreview(document, warnings = []) {
 <body>
   <header>
     <h1>Chronos content — revision ${document.revision}</h1>
-    <p>Published ${escapeHtml(document.updatedAt)} &middot; ${totalBanners} banner(s) &middot; ${sponsors.length} sponsor(s) &middot; ${poiEntries.length} POI(s)</p>
+    <p>Published ${escapeHtml(document.updatedAt)} &middot; ${totalBanners} banner(s) &middot; ${sponsors.length} sponsor(s) &middot; ${poiEntries.length} POI(s) &middot; ${closureEntries.length} closure(s)</p>
     ${warningsHtml}
   </header>
   <section>
@@ -155,6 +188,10 @@ export function renderPreview(document, warnings = []) {
   <section>
     <h2>Map POIs</h2>
     ${poiEntries.length === 0 ? '<p>none</p>' : poiEntries.map(poiRow).join('\n')}
+  </section>
+  <section>
+    <h2>Street closures</h2>
+    ${closureEntries.length === 0 ? '<p>none</p>' : closureEntries.map(closureRow).join('\n')}
   </section>
 </body>
 </html>

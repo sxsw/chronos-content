@@ -1,7 +1,19 @@
 #!/usr/bin/env node
-// Builds the published artifact from the draft content.json: resolves asset:
-// references to content-hashed images, stamps revision/updatedAt, renders
-// index.html. Run after validate.mjs has passed.
+// Builds the published artifacts from the drafts: resolves asset: references to
+// content-hashed images, stamps revision/updatedAt, renders the preview page.
+// Run after validate.mjs has passed.
+//
+// Two documents are published side by side into the same gh-pages tree, sharing one
+// images/ directory:
+//
+//   content.json       → content.json      + index.html
+//   content.mock.json  → content.mock.json + index.mock.html
+//
+// content.mock.json carries invented data in the real structure so SCHED-4714 and
+// SCHED-4715 can be built and QA'd before SXSW delivers the POI data. It is a separate
+// *file* rather than extra rows because every build, qa and production alike, reads
+// `content.json` from this tree — see the header of scripts/validate.mjs. Each file
+// keeps its own revision counter, and either can publish without the other changing.
 
 import {createHash} from 'node:crypto'
 import {copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
@@ -19,10 +31,29 @@ export const PUBLIC_BASE_URL = 'https://raw.githubusercontent.com/sxsw/chronos-c
 const BANNER_FIELDS = ['id', 'title', 'description', 'backgroundColor', 'imageUrl', 'ctaUrl', 'order']
 const SPONSOR_FIELDS = ['id', 'name', 'logoUrl', 'linkUrl', 'order', 'badges']
 const POI_FIELDS = ['id', 'name', 'categories', 'year', 'scopes', 'latitude', 'longitude', 'activeFrom', 'activeTo', 'iconUrl', 'description', 'order']
+const CLOSURE_FIELDS = ['id', 'name', 'extent', 'year', 'scopes', 'path', 'windows', 'updatedAt', 'description', 'order']
 
 /** `pois` is optional in a draft — a document written before the POI contract still publishes. */
 function draftPoiEntries(draft) {
   return Array.isArray(draft?.pois?.entries) ? draft.pois.entries : []
+}
+
+/** `closures` is optional in a draft, exactly as `pois` was when it was introduced. */
+function draftClosureEntries(draft) {
+  return Array.isArray(draft?.closures?.entries) ? draft.closures.entries : []
+}
+
+/**
+ * A closure's `updatedAt` is **authored**, not stamped: it is the "last updated" line the
+ * closure detail sheet shows the attendee ("Friday, March 12, 2027 9:41 AM"), which only
+ * the person editing the closure knows. Every other section's `updatedAt` is stamped by
+ * {@link stampUpdatedAt} as the image cache-busting contract `buildImageSource` depends on
+ * (content-image.ts) — closures carry no image, so they need no such stamp, and running
+ * them through it would overwrite real content with a publish time. The field is therefore
+ * passed through untouched, and a change to it does bump the document's revision.
+ */
+function rewriteClosure(closure) {
+  return {...pick(closure, CLOSURE_FIELDS), order: closure.order ?? 0}
 }
 
 function pick(obj, fields) {
@@ -91,6 +122,7 @@ function serialize(doc) {
   const masterSponsors = doc.sponsors.masterSponsors.map(item => pick(item, [...SPONSOR_FIELDS, 'updatedAt']))
   const majorSponsors = doc.sponsors.majorSponsors.map(item => pick(item, [...SPONSOR_FIELDS, 'updatedAt']))
   const poiEntries = (doc.pois?.entries ?? []).map(item => pick(item, [...POI_FIELDS, 'updatedAt']))
+  const closureEntries = (doc.closures?.entries ?? []).map(item => pick(item, CLOSURE_FIELDS))
   return {
     revision: doc.revision,
     updatedAt: doc.updatedAt,
@@ -105,6 +137,9 @@ function serialize(doc) {
     },
     pois: {
       entries: [...poiEntries].sort(byOrderThenId),
+    },
+    closures: {
+      entries: [...closureEntries].sort(byOrderThenId),
     },
   }
 }
@@ -144,6 +179,7 @@ export function publish({
     iconUrl: resolveImageRef(poi.iconUrl ?? null, assetsDir, outImagesDir, warnings),
   })
   const rewrittenPoiEntries = draftPoiEntries(draft).map(rewritePoi)
+  const rewrittenClosureEntries = draftClosureEntries(draft).map(rewriteClosure)
 
   const previousClubhouseBanners = previous?.banners?.clubhouse ?? []
   const previousLoggedOutBanners = previous?.banners?.loggedOut ?? []
@@ -151,6 +187,7 @@ export function publish({
   const previousMasterSponsors = previous?.sponsors?.masterSponsors ?? []
   const previousMajorSponsors = previous?.sponsors?.majorSponsors ?? []
   const previousPoiEntries = previous?.pois?.entries ?? []
+  const previousClosureEntries = previous?.closures?.entries ?? []
 
   const stampedClubhouseBanners = stampUpdatedAt(rewrittenClubhouseBanners, previousClubhouseBanners, BANNER_FIELDS, now)
   const stampedLoggedOutBanners = stampUpdatedAt(rewrittenLoggedOutBanners, previousLoggedOutBanners, BANNER_FIELDS, now)
@@ -161,14 +198,16 @@ export function publish({
   const stampedSponsors = {masterSponsors: stampedMasterSponsors, majorSponsors: stampedMajorSponsors}
   const stampedPoiEntries = stampUpdatedAt(rewrittenPoiEntries, previousPoiEntries, POI_FIELDS, now)
   const stampedPois = {entries: stampedPoiEntries}
+  const closures = {entries: rewrittenClosureEntries}
 
-  const candidate = {revision: 0, updatedAt: now, banners: stampedBanners, sponsors: stampedSponsors, pois: stampedPois}
+  const candidate = {revision: 0, updatedAt: now, banners: stampedBanners, sponsors: stampedSponsors, pois: stampedPois, closures}
   const previousForCompare = {
     revision: 0,
     updatedAt: now,
     banners: {clubhouse: previousClubhouseBanners, loggedOut: previousLoggedOutBanners, common: previousCommonBanners},
     sponsors: {masterSponsors: previousMasterSponsors, majorSponsors: previousMajorSponsors},
     pois: {entries: previousPoiEntries},
+    closures: {entries: previousClosureEntries},
   }
   const unchanged = previous != null && JSON.stringify(withoutRevisionMetadata(candidate)) === JSON.stringify(withoutRevisionMetadata(previousForCompare))
 
@@ -177,18 +216,29 @@ export function publish({
   }
 
   const revision = (previous?.revision ?? 0) + 1
-  const document = serialize({revision, updatedAt: now, banners: stampedBanners, sponsors: stampedSponsors, pois: stampedPois})
+  const document = serialize({revision, updatedAt: now, banners: stampedBanners, sponsors: stampedSponsors, pois: stampedPois, closures})
 
   return {unchanged: false, document}
 }
 
-export function writeArtifact(outDir, document, warnings) {
+export function writeArtifact(outDir, document, warnings, {jsonName = 'content.json', previewName = 'index.html'} = {}) {
   mkdirSync(outDir, {recursive: true})
   mkdirSync(join(outDir, 'images'), {recursive: true})
-  writeFileSync(join(outDir, 'content.json'), `${JSON.stringify(document, null, 2)}\n`)
+  writeFileSync(join(outDir, jsonName), `${JSON.stringify(document, null, 2)}\n`)
   writeFileSync(join(outDir, '.nojekyll'), '')
-  writeFileSync(join(outDir, 'index.html'), renderPreview(document, warnings))
+  writeFileSync(join(outDir, previewName), renderPreview(document, warnings))
 }
+
+/**
+ * The published documents, in the order they are built. Each one is a separate file in the
+ * same gh-pages tree with its own revision counter, so publishing a mock-data change never
+ * touches `content.json` and vice versa. `envVar` is how publish.yml names the revision in
+ * its commit message.
+ */
+const DOCUMENTS = [
+  {draftName: 'content.json', jsonName: 'content.json', previewName: 'index.html', envVar: 'REVISION'},
+  {draftName: 'content.mock.json', jsonName: 'content.mock.json', previewName: 'index.mock.html', envVar: 'MOCK_REVISION'},
+]
 
 function parseArgs(argv) {
   const outIndex = argv.indexOf('--out')
@@ -198,25 +248,37 @@ function parseArgs(argv) {
 function main() {
   const {out} = parseArgs(process.argv.slice(2))
   const outDir = isAbsolute(out) ? out : join(REPO_ROOT, out)
+  const assetsDir = join(REPO_ROOT, 'images-staging')
 
-  const draft = JSON.parse(readFileSync(join(REPO_ROOT, 'content.json'), 'utf8'))
-  const previousPath = join(outDir, 'content.json')
-  const previous = existsSync(previousPath) ? JSON.parse(readFileSync(previousPath, 'utf8')) : null
+  const revisions = []
+  let publishedAnything = false
 
-  const warnings = []
-  const result = publish({draft, assetsDir: join(REPO_ROOT, 'images-staging'), previous, outDir, warnings})
+  for (const {draftName, jsonName, previewName, envVar} of DOCUMENTS) {
+    const draft = JSON.parse(readFileSync(join(REPO_ROOT, draftName), 'utf8'))
+    const previousPath = join(outDir, jsonName)
+    const previous = existsSync(previousPath) ? JSON.parse(readFileSync(previousPath, 'utf8')) : null
 
-  if (result.unchanged) {
-    console.log('nothing to publish')
-    return
+    const warnings = []
+    const result = publish({draft, assetsDir, previous, outDir, warnings})
+
+    // Each file is checked and written on its own: a mock-only change must still publish
+    // when content.json has not moved, and must not rewrite content.json when it has not.
+    if (result.unchanged) {
+      console.log(`${jsonName}: nothing to publish`)
+    } else {
+      writeArtifact(outDir, result.document, warnings, {jsonName, previewName})
+      console.log(`${jsonName}: published revision ${result.document.revision}`)
+      publishedAnything = true
+    }
+
+    revisions.push(`${envVar}=${result.document.revision}`)
   }
 
-  writeArtifact(outDir, result.document, warnings)
-  console.log(`published revision ${result.document.revision}`)
+  if (!publishedAnything) console.log('nothing to publish')
 
   const githubEnv = process.env.GITHUB_ENV
   if (githubEnv) {
-    writeFileSync(githubEnv, `REVISION=${result.document.revision}\n`, {flag: 'a'})
+    writeFileSync(githubEnv, `${revisions.join('\n')}\n`, {flag: 'a'})
   }
 }
 
