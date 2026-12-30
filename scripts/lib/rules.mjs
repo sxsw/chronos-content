@@ -105,6 +105,342 @@ const SPONSOR_FIELDS = ['id', 'name', 'logoUrl', 'linkUrl', 'order', 'badges']
 // an unrecognized name here is a hard validation error (authoring surface).
 export const RECOGNIZED_BADGE_NAMES = ['platinum', 'edu', 'innovation', 'film & tv', 'film', 'music']
 
+// ---------------------------------------------------------------------------
+// Map POI layers (`pois`)
+// ---------------------------------------------------------------------------
+
+/**
+ * Stable machine keys, never display labels. The app maps a key to an icon and a
+ * colour; the `name` beside it is free to change without the app caring. Safety is
+ * four keys rather than one `safety`, because SCHED-4715 lists EMS, first aid,
+ * police and accessibility desks separately and an accessibility desk is not an
+ * emergency service — the app can still group all four under one "Safety" toggle
+ * from {@link POI_CATEGORY_GROUPS}, which is a display concern, whereas collapsing
+ * them here would throw away a distinction the spreadsheet cannot get back.
+ *
+ * `accessibility_desk` and `accessible_entrance` are both kept, and are not the same
+ * thing: a desk is a staffed service point, an entrance is a door in a building. An
+ * attendee in a wheelchair needs the door, not the desk, and they are different pins
+ * in different places on the map — checked against SCHED-4903 (Maps — Icons and
+ * Markers), whose delivered icon set needs both.
+ */
+export const POI_CATEGORIES = [
+  'food',
+  'info_desk',
+  'registration',
+  'restroom',
+  'atm',
+  'lost_found',
+  'ems',
+  'first_aid',
+  'police',
+  'accessibility_desk',
+  'accessible_entrance',
+  'safety_hazard',
+  'street_closure',
+]
+
+/**
+ * Only the categories chronos-content actually owns data for (Brandon Sammons, the
+ * data owner, on SCHED-4711, 16 Dec): Food, Info, Safety and Closures, from a
+ * hand-filled spreadsheet of name/type/lat/long — widened to cover every pin
+ * SCHED-4903's delivered icon set needs. `merch` and `shuttle_stop` are
+ * deliberately not here, and should not be added back: SXSW routes Merch (and
+ * Activations) through the schedule API's `event_type` field, and Shuttles through
+ * a separate API Brandon marked "TBD". Carrying either here would invite two
+ * sources for one pin with no rule for which wins.
+ */
+export const POI_CATEGORY_GROUPS = {
+  food: ['food'],
+  info: ['info_desk', 'registration', 'lost_found'],
+  amenities: ['restroom', 'atm'],
+  safety: ['ems', 'first_aid', 'police', 'accessibility_desk', 'accessible_entrance', 'safety_hazard'],
+  closures: ['street_closure'],
+}
+
+/** A festival can be SXSW or SXSW EDU; the mobile venue feed carries nothing to tell them apart. */
+export const POI_SCOPES = ['sxsw', 'edu']
+
+/**
+ * Austin, generously. Every layer in this contract is a downtown Austin festival
+ * footprint, so anything outside this box is a typo — and because Austin's latitude
+ * (about 30.26) is a plausible-looking longitude, a `latitude`/`longitude` pair with
+ * the two fields swapped always lands outside it.
+ */
+export const AUSTIN_BOUNDS = {minLon: -98.1, maxLon: -97.3, minLat: 30.0, maxLat: 30.6}
+
+/**
+ * ISO-8601 with an explicit offset (`-05:00`, `-06:00` or `Z`). A bare local time would
+ * be read in the device's zone. Captures the literal year/month/day digits so callers
+ * can check the calendar date is real and compare the *written* year — not one shifted
+ * by the timestamp's own offset — against the entry's `year`.
+ */
+export const ISO_OFFSET_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?([+-]\d{2}:\d{2}|Z)$/
+
+const POI_FIELDS = ['id', 'name', 'categories', 'year', 'scopes', 'latitude', 'longitude', 'activeFrom', 'activeTo', 'iconUrl', 'description', 'order']
+
+export const MIN_POI_YEAR = 2000
+export const MAX_POI_YEAR = 2100
+
+/**
+ * The prefix every placeholder/seed POI id uses. Reserved: an id starting with this
+ * is a hard error, so seed data cannot come back into the published document by
+ * copy-paste. Test fixtures with example rows must use a different prefix.
+ */
+export const SEED_ID_PREFIX = 'sample-'
+
+function inBounds(lon, lat) {
+  return lon >= AUSTIN_BOUNDS.minLon && lon <= AUSTIN_BOUNDS.maxLon && lat >= AUSTIN_BOUNDS.minLat && lat <= AUSTIN_BOUNDS.maxLat
+}
+
+/**
+ * Checks the flat `latitude`/`longitude` pair: shape, legal ranges, Austin bounds, and
+ * the swapped-field case by name — the mistake a hand-filled spreadsheet invites, since
+ * Austin's latitude (~30.26) reads as a plausible longitude and vice versa. A row that
+ * fails the box is an error, not a warning: this is exactly where a flip happens.
+ */
+function validateLatLon(latitude, longitude, label, errors) {
+  if (typeof latitude !== 'number' || !Number.isFinite(latitude)) {
+    errors.push(`${label}: latitude must be a finite number`)
+    return
+  }
+  if (typeof longitude !== 'number' || !Number.isFinite(longitude)) {
+    errors.push(`${label}: longitude must be a finite number`)
+    return
+  }
+
+  if (latitude < -90 || latitude > 90) {
+    errors.push(
+      `${label}: latitude ${latitude} is outside -90..90 — latitude and longitude look swapped (Austin is about latitude 30.26, longitude -97.74)`,
+    )
+    return
+  }
+  if (longitude < -180 || longitude > 180) {
+    errors.push(`${label}: longitude ${longitude} is outside -180..180`)
+    return
+  }
+
+  if (inBounds(longitude, latitude)) return
+
+  if (inBounds(latitude, longitude)) {
+    errors.push(
+      `${label}: latitude ${latitude}, longitude ${longitude} is outside Austin but swapped (latitude ${longitude}, longitude ${latitude}) is inside it — latitude and longitude are the wrong way round`,
+    )
+    return
+  }
+
+  errors.push(
+    `${label}: latitude ${latitude}, longitude ${longitude} is outside the Austin bounds (longitude ${AUSTIN_BOUNDS.minLon}..${AUSTIN_BOUNDS.maxLon}, latitude ${AUSTIN_BOUNDS.minLat}..${AUSTIN_BOUNDS.maxLat})`,
+  )
+}
+
+/** `true` only if year/month/day form a calendar date that actually exists — rejects e.g. 2027-02-31 and, in a non-leap year, 2027-02-29. */
+function isValidCalendarDate(year, month, day) {
+  const asUtc = new Date(Date.UTC(year, month - 1, day))
+  return asUtc.getUTCFullYear() === year && asUtc.getUTCMonth() === month - 1 && asUtc.getUTCDate() === day
+}
+
+/**
+ * Validates `activeFrom`/`activeTo` and returns the parsed pair for the cross-checks,
+ * plus each field's literal (as-written) calendar year. The year-mismatch warning below
+ * compares against that literal year rather than a UTC-converted one, so a window
+ * doesn't need a ±1 fudge factor to tolerate the offset shift, and an adjacent-year
+ * window (an entire window in the previous or next calendar year) no longer escapes it.
+ */
+function validateWindow(item, label, errors) {
+  const parsed = {from: null, to: null, fromYear: null, toYear: null}
+
+  for (const field of ['activeFrom', 'activeTo']) {
+    const value = item[field]
+    if (value === null || value === undefined) continue
+
+    const match = typeof value === 'string' ? ISO_OFFSET_PATTERN.exec(value) : null
+    const year = match ? Number(match[1]) : null
+    const month = match ? Number(match[2]) : null
+    const day = match ? Number(match[3]) : null
+    const ms = match ? Date.parse(value) : NaN
+
+    if (!match || Number.isNaN(ms) || !isValidCalendarDate(year, month, day)) {
+      errors.push(
+        `${label}: ${field} must be null or an ISO-8601 timestamp with an explicit offset and a real calendar date, e.g. "2027-03-16T18:00:00-05:00"`,
+      )
+      continue
+    }
+
+    const key = field === 'activeFrom' ? 'from' : 'to'
+    parsed[key] = ms
+    parsed[`${key}Year`] = year
+  }
+
+  if (parsed.from !== null && parsed.to !== null && parsed.to <= parsed.from) {
+    errors.push(`${label}: activeTo (${item.activeTo}) must be after activeFrom (${item.activeFrom})`)
+  }
+
+  return parsed
+}
+
+function validatePoi(item, index, assetsDir, seenIds, errors, warnings) {
+  const label = `pois.entries[${index}]`
+
+  if (!isPlainObject(item)) {
+    errors.push(`${label}: must be an object`)
+    return null
+  }
+
+  for (const key of Object.keys(item)) {
+    if (!POI_FIELDS.includes(key)) errors.push(`${label}: unknown field "${key}"`)
+  }
+
+  const id = item.id
+  if (typeof id !== 'string' || id.length === 0 || !ID_PATTERN.test(id)) {
+    errors.push(`${label}: id must be a non-empty string matching ${ID_PATTERN}`)
+  } else if (seenIds.has(id)) {
+    errors.push(`${label}: duplicate id "${id}" within pois.entries`)
+  } else {
+    seenIds.add(id)
+  }
+
+  // publish.yml runs on every push to main, so merging straight into content.json
+  // publishes it to gh-pages — a placeholder row at a real Austin location (a fake
+  // "First Aid Station") would read as a real one on the map. Seed/example rows
+  // belong in a test fixture, never in the published document, and this makes that
+  // unrepeatable rather than a convention someone has to remember.
+  if (typeof id === 'string' && id.startsWith(SEED_ID_PREFIX)) {
+    errors.push(`${label}: id "${id}" uses the reserved "${SEED_ID_PREFIX}" prefix — placeholder/seed rows must live in a test fixture, never in the published document`)
+  }
+
+  const named = `${label} (${typeof id === 'string' ? id : '?'})`
+
+  if (typeof item.name !== 'string' || item.name.length === 0) {
+    errors.push(`${named}: name must be a non-empty string`)
+  }
+
+  if (item.description !== null && item.description !== undefined && typeof item.description !== 'string') {
+    errors.push(`${named}: description must be null or a string`)
+  }
+
+  const categories = item.categories
+  if (!Array.isArray(categories) || categories.length === 0) {
+    errors.push(`${named}: categories must be a non-empty array of category keys (${POI_CATEGORIES.join(', ')})`)
+  } else {
+    const seen = new Set()
+    for (const category of categories) {
+      if (typeof category !== 'string' || !POI_CATEGORIES.includes(category)) {
+        errors.push(`${named}: categories contains unknown key ${JSON.stringify(category)} (expected one of: ${POI_CATEGORIES.join(', ')})`)
+      } else if (seen.has(category)) {
+        errors.push(`${named}: categories lists "${category}" twice`)
+      } else {
+        seen.add(category)
+      }
+    }
+  }
+
+  const scopes = item.scopes
+  if (!Array.isArray(scopes) || scopes.length === 0) {
+    errors.push(`${named}: scopes must be a non-empty array (${POI_SCOPES.join(', ')})`)
+  } else {
+    const seen = new Set()
+    for (const scope of scopes) {
+      if (typeof scope !== 'string' || !POI_SCOPES.includes(scope)) {
+        errors.push(`${named}: scopes contains unknown value ${JSON.stringify(scope)} (expected one of: ${POI_SCOPES.join(', ')})`)
+      } else if (seen.has(scope)) {
+        errors.push(`${named}: scopes lists "${scope}" twice`)
+      } else {
+        seen.add(scope)
+      }
+    }
+  }
+
+  if (!Number.isInteger(item.year) || item.year < MIN_POI_YEAR || item.year > MAX_POI_YEAR) {
+    errors.push(`${named}: year must be a whole festival year between ${MIN_POI_YEAR} and ${MAX_POI_YEAR}`)
+  }
+
+  validateLatLon(item.latitude, item.longitude, named, errors)
+
+  const window = validateWindow(item, named, errors)
+  if (Number.isInteger(item.year)) {
+    for (const [field, literalYear] of [['activeFrom', window.fromYear], ['activeTo', window.toYear]]) {
+      if (literalYear === null) continue
+      if (literalYear !== item.year) {
+        warnings.push(`${named}: ${field} falls in ${literalYear} but year is ${item.year}`)
+      }
+    }
+  }
+
+  isValidImageRef(item.iconUrl ?? null, assetsDir, named, errors, 'iconUrl')
+
+  if (typeof item.order !== 'number' || !Number.isFinite(item.order)) {
+    errors.push(`${named}: order must be a finite number`)
+  }
+
+  return typeof id === 'string' ? id : null
+}
+
+/**
+ * Validates the optional `pois` section. Absent is fine (a document predating this
+ * contract); present means fully validated.
+ */
+function validatePois(poisField, assetsDir, errors, warnings) {
+  if (poisField === undefined) return []
+
+  if (!isPlainObject(poisField)) {
+    errors.push('pois must be an object with an entries array')
+    return []
+  }
+  for (const key of Object.keys(poisField)) {
+    if (key !== 'entries') errors.push(`pois has unknown field "${key}"`)
+  }
+  if (!Array.isArray(poisField.entries)) {
+    errors.push('pois.entries must be an array')
+    return []
+  }
+
+  const entries = poisField.entries
+  const seenIds = new Set()
+  entries.forEach((item, index) => validatePoi(item, index, assetsDir, seenIds, errors, warnings))
+
+  const years = entries.filter(isPlainObject).map(item => item.year).filter(Number.isInteger)
+  const currentYear = years.length > 0 ? Math.max(...years) : null
+
+  if (currentYear !== null) {
+    for (const [index, item] of entries.entries()) {
+      if (isPlainObject(item) && Number.isInteger(item.year) && item.year < currentYear) {
+        warnings.push(`pois.entries[${index}] (${item.id ?? '?'}): year ${item.year} is older than ${currentYear} — it will not render this festival`)
+      }
+    }
+  }
+
+  // The mobile lead's point (14 Dec): a category key with no records is a layer the app
+  // can only ever draw empty. Worth saying out loud at authoring time — including the
+  // most complete form of that condition, an explicitly empty `pois.entries` array,
+  // where every category is empty at once. An absent `pois` section entirely is a
+  // different, silent case (a document predating this contract) and returns above
+  // without reaching here.
+  //
+  // Collapsed into one warning rather than one per category: with 13 categories (and
+  // more likely than not to grow), a run where most or all of them are empty — the
+  // normal state before SXSW delivers the spreadsheet — would otherwise drown out
+  // every other warning in a wall of near-identical lines.
+  const live = new Set()
+  if (currentYear !== null) {
+    for (const item of entries) {
+      if (!isPlainObject(item) || item.year !== currentYear || !Array.isArray(item.categories)) continue
+      for (const category of item.categories) live.add(category)
+    }
+  }
+  const emptyCategories = POI_CATEGORIES.filter(category => !live.has(category))
+  if (emptyCategories.length > 0) {
+    const yearText = currentYear !== null ? currentYear : 'any year'
+    const plural = emptyCategories.length !== 1
+    const list = emptyCategories.map(category => `"${category}"`).join(', ')
+    warnings.push(
+      `pois: ${emptyCategories.length} categor${plural ? 'ies' : 'y'} ${plural ? 'have' : 'has'} no entries for ${yearText} — the app would render ${plural ? 'each' : 'it'} as an always-empty layer: ${list}`,
+    )
+  }
+
+  return entries
+}
+
 function validateItem(item, index, kind, fields, assetsDir, seenIds, errors, warnings) {
   const label = `${kind}[${index}]`
 
@@ -211,13 +547,17 @@ export function validateDocument(doc, {assetsDir}) {
   }
 
   for (const key of Object.keys(doc)) {
-    if (key !== 'banners' && key !== 'sponsors') {
+    if (key !== 'banners' && key !== 'sponsors' && key !== 'pois') {
       errors.push(`unknown top-level field "${key}"`)
     }
   }
   if ('revision' in doc || 'updatedAt' in doc) {
     warnings.push('draft contains "revision" or "updatedAt" — these are stamped by publish.mjs and will be overwritten')
   }
+
+  // Validated before the banners/sponsors early return, so a draft with a broken
+  // banners block still reports everything wrong with its POI rows in the same run.
+  const poiEntries = validatePois(doc.pois, assetsDir, errors, warnings)
 
   const bannersField = doc.banners
   const clubhouseBanners = isPlainObject(bannersField) && Array.isArray(bannersField.clubhouse) ? bannersField.clubhouse : null
@@ -267,9 +607,9 @@ export function validateDocument(doc, {assetsDir}) {
   }
 
   const referencedAssets = new Set()
-  for (const item of [...clubhouseBanners, ...loggedOutBanners, ...commonBanners, ...masterSponsors, ...majorSponsors]) {
+  for (const item of [...clubhouseBanners, ...loggedOutBanners, ...commonBanners, ...masterSponsors, ...majorSponsors, ...poiEntries]) {
     if (!isPlainObject(item)) continue
-    for (const field of ['imageUrl', 'logoUrl']) {
+    for (const field of ['imageUrl', 'logoUrl', 'iconUrl']) {
       const value = item[field]
       if (typeof value === 'string') {
         const match = ASSET_PATTERN.exec(value)
@@ -281,7 +621,7 @@ export function validateDocument(doc, {assetsDir}) {
   if (existsSync(assetsDir)) {
     for (const filename of listImageFiles(assetsDir)) {
       if (!referencedAssets.has(filename)) {
-        warnings.push(`images-staging/${filename} is not referenced by any banner or sponsor (dead upload)`)
+        warnings.push(`images-staging/${filename} is not referenced by any banner, sponsor or POI (dead upload)`)
       }
     }
   }

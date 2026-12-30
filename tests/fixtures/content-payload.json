@@ -54,5 +54,37 @@
         "badges": ["music"]
       }
     ]
+  },
+  "pois": {
+    "entries": [
+      {
+        "id": "first-aid-acc",
+        "name": "First Aid Station",
+        "categories": ["first_aid", "ems"],
+        "year": 2027,
+        "scopes": ["sxsw", "edu"],
+        "latitude": 30.263,
+        "longitude": -97.7391,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": "https://example.com/first-aid-icon.png",
+        "description": null,
+        "order": 0
+      },
+      {
+        "id": "street-closure-windowed",
+        "name": "Street Closure",
+        "categories": ["street_closure"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "latitude": 30.2655,
+        "longitude": -97.7395,
+        "activeFrom": "2027-03-16T18:00:00-05:00",
+        "activeTo": "2027-03-17T02:00:00-05:00",
+        "iconUrl": null,
+        "description": "Closed for the duration of the window.",
+        "order": 0
+      }
+    ]
   }
 }
