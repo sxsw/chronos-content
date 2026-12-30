@@ -1,0 +1,685 @@
+{
+  "revision": 1,
+  "updatedAt": "2026-12-30T15:51:02.127Z",
+  "banners": {
+    "clubhouse": [
+      {
+        "id": "clubhouse-one",
+        "title": null,
+        "description": null,
+        "backgroundColor": "#E3C545",
+        "imageUrl": "https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/images/511f7bac8fcfd823.png",
+        "ctaUrl": "https://schedule.sxsw.com/",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "clubhouse-two",
+        "title": null,
+        "description": null,
+        "backgroundColor": "#B6CC53",
+        "imageUrl": "https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/images/7cffb65aaca326e3.png",
+        "ctaUrl": "https://schedule.sxsw.com/",
+        "order": 1,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "clubhouse-three",
+        "title": null,
+        "description": null,
+        "backgroundColor": "#32B7BC",
+        "imageUrl": "https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/images/13c5eed65e9d7b9f.png",
+        "ctaUrl": "https://schedule.sxsw.com/",
+        "order": 2,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      }
+    ],
+    "loggedOut": [
+      {
+        "id": "logged-out-one",
+        "title": "Logged Out Heading Lorem",
+        "description": "Logged out subheading lorem ipsum",
+        "backgroundColor": "#FFF2CC",
+        "imageUrl": "https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/images/9c280369e23ed6e6.png",
+        "ctaUrl": "https://schedule.sxsw.com/",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      }
+    ],
+    "common": [
+      {
+        "id": "five",
+        "title": "Heading Lorem",
+        "description": "Subheading lorem ipsum",
+        "backgroundColor": "#FFF2CC",
+        "imageUrl": "https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/images/2a3eecf75b8285cf.png",
+        "ctaUrl": "https://schedule.sxsw.com/",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "four",
+        "title": "Heading Lorem",
+        "description": "Subheading lorem ipsum",
+        "backgroundColor": "#FFF2CC",
+        "imageUrl": "https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/images/acd166c87c1eb851.png",
+        "ctaUrl": "https://schedule.sxsw.com/",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "one",
+        "title": "Heading Lorem",
+        "description": "Subheading lorem ipsum",
+        "backgroundColor": "#E3C545",
+        "imageUrl": "https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/images/9c280369e23ed6e6.png",
+        "ctaUrl": "https://schedule.sxsw.com/",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "six",
+        "title": "Heading Lorem",
+        "description": "Subheading lorem ipsum",
+        "backgroundColor": "#FFF2CC",
+        "imageUrl": "https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/images/f4cfe44ec27c32db.png",
+        "ctaUrl": "https://schedule.sxsw.com/",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "three",
+        "title": "Heading Lorem",
+        "description": "Subheading lorem ipsum",
+        "backgroundColor": "#32B7BC",
+        "imageUrl": "https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/images/d33e9ff218f91181.png",
+        "ctaUrl": "https://schedule.sxsw.com/",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "two",
+        "title": "Heading Lorem",
+        "description": "Subheading lorem ipsum",
+        "backgroundColor": "#B6CC53",
+        "imageUrl": "https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/images/bd71bd24d45a021f.png",
+        "ctaUrl": "https://schedule.sxsw.com/",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      }
+    ]
+  },
+  "sponsors": {
+    "masterSponsors": [],
+    "majorSponsors": [
+      {
+        "id": "major-1",
+        "name": "Major One",
+        "logoUrl": "https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/images/533a256b7b550195.png",
+        "linkUrl": "https://example.com",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "major-2",
+        "name": "Major Two",
+        "logoUrl": "https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/images/a2d4a1139ac7497f.png",
+        "linkUrl": "https://example.com",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "major-3",
+        "name": "Major Three",
+        "logoUrl": "https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/images/bf68201c51f581b7.png",
+        "linkUrl": "https://example.com",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "major-4",
+        "name": "Major Four",
+        "logoUrl": "https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/images/6a15957756a56528.png",
+        "linkUrl": "https://example.com",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "major-5",
+        "name": "Major Five",
+        "logoUrl": "https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/images/4f6b01f960f3df8d.png",
+        "linkUrl": "https://example.com",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "major-6",
+        "name": "Major Six",
+        "logoUrl": "https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/images/d58c1f106ba309ff.png",
+        "linkUrl": "https://example.com",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      }
+    ]
+  },
+  "pois": {
+    "entries": [
+      {
+        "id": "mock-accessibility-desk-acc",
+        "name": "Mock Accessibility Desk — Convention Center",
+        "categories": [
+          "accessibility_desk"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw",
+          "edu"
+        ],
+        "latitude": 30.2635,
+        "longitude": -97.7404,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data. A staffed service point, not a door.",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-accessible-entrance-acc-west",
+        "name": "Mock Accessible Entrance — Convention Center West",
+        "categories": [
+          "accessible_entrance"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw",
+          "edu"
+        ],
+        "latitude": 30.2642,
+        "longitude": -97.7408,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data. A door in a building, not a service point.",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-atm-acc-main",
+        "name": "Mock ATM — Convention Center Main Entrance",
+        "categories": [
+          "atm"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "latitude": 30.2637,
+        "longitude": -97.7396,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data.",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-ems-post-6th-neches",
+        "name": "Mock EMS Post — 6th & Neches",
+        "categories": [
+          "ems"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "latitude": 30.2683,
+        "longitude": -97.7364,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data.",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-first-aid-ems-acc-main",
+        "name": "Mock First Aid & EMS — Convention Center",
+        "categories": [
+          "first_aid",
+          "ems"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "latitude": 30.263,
+        "longitude": -97.7391,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data. A station that is both first aid and EMS — exercises a multi-category pin.",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-food-court-convention-center",
+        "name": "Mock Food Court — Convention Center",
+        "categories": [
+          "food"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "latitude": 30.2636,
+        "longitude": -97.7391,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data. Indoor food court on the Convention Center's ground level.",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-info-desk-acc-lobby",
+        "name": "Mock Info Desk — Convention Center Lobby",
+        "categories": [
+          "info_desk"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "latitude": 30.2641,
+        "longitude": -97.7399,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data.",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-lost-found-acc",
+        "name": "Mock Lost & Found — Convention Center",
+        "categories": [
+          "lost_found"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw",
+          "edu"
+        ],
+        "latitude": 30.2633,
+        "longitude": -97.7398,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data. Shared by both festivals — exercises a [\"sxsw\", \"edu\"] entry.",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-police-post-6th-trinity",
+        "name": "Mock Police Post — 6th & Trinity",
+        "categories": [
+          "police"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "latitude": 30.2682,
+        "longitude": -97.7381,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data.",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-registration-acc-level-1",
+        "name": "Mock Registration — Convention Center Level 1",
+        "categories": [
+          "registration"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "latitude": 30.2634,
+        "longitude": -97.7402,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data.",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-restroom-acc-level-2",
+        "name": "Mock Restrooms — Convention Center Level 2",
+        "categories": [
+          "restroom"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "latitude": 30.2639,
+        "longitude": -97.7386,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data.",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-safety-hazard-4th-construction",
+        "name": "Mock Hazard — 4th Street Construction Zone",
+        "categories": [
+          "safety_hazard"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "latitude": 30.2663,
+        "longitude": -97.7416,
+        "activeFrom": "2027-03-15T08:00:00-05:00",
+        "activeTo": "2027-03-19T20:00:00-05:00",
+        "iconUrl": null,
+        "description": "Mock data. Carries a time window — exercises activeFrom/activeTo on a POI.",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-street-closure-pin-congress",
+        "name": "Mock Barricade — Congress Ave at 8th",
+        "categories": [
+          "street_closure"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "latitude": 30.2702,
+        "longitude": -97.743,
+        "activeFrom": "2027-03-16T06:00:00-05:00",
+        "activeTo": "2027-03-16T11:00:00-05:00",
+        "iconUrl": null,
+        "description": "Mock data. A standalone barricade pin. A drawn closure line lives in the closures section, not here.",
+        "order": 0,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-atm-6th-red-river",
+        "name": "Mock ATM — 6th & Red River",
+        "categories": [
+          "atm"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "latitude": 30.2681,
+        "longitude": -97.7352,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data.",
+        "order": 1,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-first-aid-rainey",
+        "name": "Mock First Aid Station — Rainey Street",
+        "categories": [
+          "first_aid"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "latitude": 30.2588,
+        "longitude": -97.7378,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data.",
+        "order": 1,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-food-trucks-rainey",
+        "name": "Mock Food Truck Court — Rainey Street",
+        "categories": [
+          "food"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "latitude": 30.2582,
+        "longitude": -97.7372,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data.",
+        "order": 1,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-info-desk-6th-congress",
+        "name": "Mock Info Desk — 6th & Congress",
+        "categories": [
+          "info_desk"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "latitude": 30.2682,
+        "longitude": -97.7428,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data.",
+        "order": 1,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-registration-info-jw-marriott",
+        "name": "Mock Registration & Info — JW Marriott",
+        "categories": [
+          "registration",
+          "info_desk"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "latitude": 30.2651,
+        "longitude": -97.7424,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data. One place in two categories — exercises a multi-category pin.",
+        "order": 1,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-restroom-brush-square",
+        "name": "Mock Restrooms — Brush Square",
+        "categories": [
+          "restroom"
+        ],
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "latitude": 30.2665,
+        "longitude": -97.7372,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data.",
+        "order": 1,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      },
+      {
+        "id": "mock-info-desk-edu-only",
+        "name": "Mock EDU Info Desk — Convention Center",
+        "categories": [
+          "info_desk"
+        ],
+        "year": 2027,
+        "scopes": [
+          "edu"
+        ],
+        "latitude": 30.2645,
+        "longitude": -97.7393,
+        "activeFrom": null,
+        "activeTo": null,
+        "iconUrl": null,
+        "description": "Mock data. SXSW EDU only — exercises a single-scope entry that must not show for SXSW.",
+        "order": 2,
+        "updatedAt": "2026-12-30T15:51:02.127Z"
+      }
+    ]
+  },
+  "closures": {
+    "entries": [
+      {
+        "id": "mock-closure-congress-10th-to-7th",
+        "name": "Street Closure",
+        "extent": "Congress Ave from W 10th to E 7th",
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "path": [
+          [
+            30.2722,
+            -97.7428
+          ],
+          [
+            30.2712,
+            -97.743
+          ],
+          [
+            30.2702,
+            -97.7431
+          ],
+          [
+            30.2692,
+            -97.7433
+          ]
+        ],
+        "windows": [
+          {
+            "date": "2027-03-16",
+            "from": "06:00",
+            "to": "11:00"
+          },
+          {
+            "date": "2027-03-17",
+            "from": "06:00",
+            "to": "11:00"
+          },
+          {
+            "date": "2027-03-18",
+            "from": "06:00",
+            "to": "11:00"
+          }
+        ],
+        "updatedAt": "2027-03-12T09:41:00-05:00",
+        "description": "Mock data. Multi-day window list, mirroring the detail sheet's repeated per-day rows.",
+        "order": 0
+      },
+      {
+        "id": "mock-closure-brazos-9th-to-6th",
+        "name": "Street Closure",
+        "extent": "Brazos St from E 9th to E 6th",
+        "year": 2027,
+        "scopes": [
+          "sxsw"
+        ],
+        "path": [
+          [
+            30.2712,
+            -97.7409
+          ],
+          [
+            30.2702,
+            -97.7411
+          ],
+          [
+            30.2692,
+            -97.7411
+          ],
+          [
+            30.2682,
+            -97.7408
+          ]
+        ],
+        "windows": [
+          {
+            "date": "2027-03-17",
+            "from": "18:00",
+            "to": "02:00"
+          },
+          {
+            "date": "2027-03-18",
+            "from": "18:00",
+            "to": "02:00"
+          }
+        ],
+        "updatedAt": "2027-03-12T09:41:00-05:00",
+        "description": "Mock data. Closed to vehicles nightly: 18:00 to 02:00 the next day, an overnight window where to <= from.",
+        "order": 1
+      },
+      {
+        "id": "mock-closure-trinity-4th-to-2nd",
+        "name": "Street Closure",
+        "extent": "Trinity St from E 4th to E 2nd",
+        "year": 2027,
+        "scopes": [
+          "sxsw",
+          "edu"
+        ],
+        "path": [
+          [
+            30.2663,
+            -97.7379
+          ],
+          [
+            30.2655,
+            -97.7381
+          ],
+          [
+            30.2645,
+            -97.738
+          ],
+          [
+            30.2637,
+            -97.7378
+          ]
+        ],
+        "windows": [
+          {
+            "date": "2027-03-19",
+            "from": "07:00",
+            "to": "23:00"
+          }
+        ],
+        "updatedAt": "2027-03-13T16:05:00-05:00",
+        "description": null,
+        "order": 2
+      }
+    ]
+  }
+}
