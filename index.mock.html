@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Chronos content preview — revision 1</title>
+<title>Chronos content preview — revision 2</title>
 <style>
   body { font-family: -apple-system, system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 24px; color: #111; }
   header { margin-bottom: 24px; }
@@ -21,6 +21,7 @@
   .sponsor { padding: 8px 0; border-bottom: 1px solid #eee; }
   .poi { padding: 8px 0; border-bottom: 1px solid #eee; font-size: 13px; }
   .poi-meta { color: #666; font-size: 12px; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; border: 1px solid #ccc; }
   .sponsor.dropped { text-decoration: line-through; opacity: 0.5; }
   .warnings { font-size: 13px; color: #a00; }
   .no-warnings { font-size: 13px; color: #090; }
@@ -29,8 +30,8 @@
 </head>
 <body>
   <header>
-    <h1>Chronos content — revision 1</h1>
-    <p>Published 2026-12-30T15:51:02.127Z &middot; 10 banner(s) &middot; 6 sponsor(s) &middot; 20 POI(s) &middot; 3 closure(s)</p>
+    <h1>Chronos content — revision 2</h1>
+    <p>Published 2026-12-30T17:14:24.299Z &middot; 10 banner(s) &middot; 6 sponsor(s) &middot; 20 POI(s) &middot; 3 closure(s) &middot; 2 shuttle route(s) &middot; 5 stop(s) &middot; 4 event link(s)</p>
     <p class="no-warnings">no warnings</p>
   </header>
   <section>
@@ -257,6 +258,67 @@
     <div class="poi-meta">4 point(s): 30.2663, -97.7379 → 30.2637, -97.7378 &middot; 2027 &middot; sxsw/edu</div>
     <div class="poi-meta">2027-03-19 07:00–23:00</div>
     <div class="poi-meta">updated 2027-03-13T16:05:00-05:00</div>
+  </div>
+  </section>
+  <section>
+    <h2>Shuttle routes</h2>
+    <div class="poi">
+    <div><span class="swatch" style="background-color: #2E9E5B"></span><strong>Mock Downtown Loop</strong> <span class="poi-meta">mock-route-downtown-loop</span></div>
+    <div class="poi-meta">6 point(s): 30.2636, -97.7391 → 30.2636, -97.7391 &middot; 2027 &middot; sxsw</div>
+    <div class="poi-meta">4 stop(s): mock-stop-convention-center, mock-stop-rainey-street, mock-stop-palmer-events-center, mock-stop-east-sixth</div>
+    <div class="poi-meta">2027-03-16 07:00–23:00 &middot; 2027-03-17 07:00–23:00 &middot; 2027-03-18 18:00–02:00 (next day)</div>
+    <div class="poi-meta">updated 2027-03-12T09:41:00-05:00</div>
+  </div>
+<div class="poi">
+    <div><strong>Mock Airport Express</strong> <span class="poi-meta">mock-route-airport-express</span></div>
+    <div class="poi-meta">4 point(s): 30.2636, -97.7391 → 30.1975, -97.6664 &middot; 2027 &middot; sxsw/edu</div>
+    <div class="poi-meta">2 stop(s): mock-stop-convention-center, mock-stop-airport-terminal</div>
+    <div class="poi-meta">no published service hours</div>
+    <div class="poi-meta">updated 2027-03-12T09:41:00-05:00</div>
+  </div>
+    <h3>Stops</h3>
+    <div class="poi">
+    <div><strong>Mock Stop — Convention Center</strong> <span class="poi-meta">mock-stop-convention-center</span></div>
+    <div class="poi-meta">30.2636, -97.7391 &middot; 2027 &middot; sxsw/edu &middot; routes: mock-route-downtown-loop, mock-route-airport-express</div>
+  </div>
+<div class="poi">
+    <div><strong>Mock Stop — Rainey Street</strong> <span class="poi-meta">mock-stop-rainey-street</span></div>
+    <div class="poi-meta">30.2588, -97.7375 &middot; 2027 &middot; sxsw &middot; routes: mock-route-downtown-loop</div>
+  </div>
+<div class="poi">
+    <div><strong>Mock Stop — Palmer Events Center</strong> <span class="poi-meta">mock-stop-palmer-events-center</span></div>
+    <div class="poi-meta">30.2602, -97.7521 &middot; 2027 &middot; sxsw/edu &middot; routes: mock-route-downtown-loop</div>
+  </div>
+<div class="poi">
+    <div><strong>Mock Stop — East 6th Street</strong> <span class="poi-meta">mock-stop-east-sixth</span></div>
+    <div class="poi-meta">30.2669, -97.7342 &middot; 2027 &middot; sxsw &middot; routes: mock-route-downtown-loop</div>
+  </div>
+<div class="poi">
+    <div><strong>Mock Stop — Airport Terminal</strong> <span class="poi-meta">mock-stop-airport-terminal</span></div>
+    <div class="poi-meta">30.1975, -97.6664 &middot; 2027 &middot; sxsw/edu &middot; routes: mock-route-airport-express</div>
+  </div>
+  </section>
+  <section>
+    <h2>Event links</h2>
+    <div class="poi">
+    <div><strong>View on Goodreads</strong> <span class="poi-meta">mock-link-goodreads-ms65367</span></div>
+    <div class="poi-meta">goodreads &middot; event MS65367 &middot; 2027 &middot; sxsw</div>
+    <div class="poi-meta">https://www.goodreads.com/book/show/0000000-mock-title</div>
+  </div>
+<div class="poi">
+    <div><strong>Visit the Mock Sponsor Lounge</strong> <span class="poi-meta">mock-link-sponsor-ms65370-lounge</span></div>
+    <div class="poi-meta">sponsor &middot; event MS65370 &middot; 2027 &middot; sxsw/edu</div>
+    <div class="poi-meta">https://example.com/mock-sponsor-lounge</div>
+  </div>
+<div class="poi">
+    <div><strong>Get Tickets</strong> <span class="poi-meta">mock-link-squadup-ms65368</span></div>
+    <div class="poi-meta">squadup &middot; event MS65368 &middot; 2027 &middot; sxsw</div>
+    <div class="poi-meta">https://sxsw.squadup.com/events/0000000-mock-event</div>
+  </div>
+<div class="poi">
+    <div><strong>Mock Sponsor Offer</strong> <span class="poi-meta">mock-link-sponsor-ms65370-offer</span></div>
+    <div class="poi-meta">sponsor &middot; event MS65370 &middot; 2027 &middot; sxsw</div>
+    <div class="poi-meta">https://example.com/mock-sponsor-offer</div>
   </div>
   </section>
 </body>
