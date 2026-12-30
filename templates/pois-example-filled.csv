@@ -1,0 +1,14 @@
+id,name,type,year,scopes,latitude,longitude,active_from,active_to,description,order,icon
+example-food-court-acc,Food Court,food,2027,sxsw,30.2641,-97.7392,,,,0,
+example-food-trucks-rainey,Food Truck Court,food,2027,sxsw;edu,30.2589,-97.7385,,,"Rotating vendors, cash and card",1,
+example-info-desk-acc,Information Desk,info_desk,2027,sxsw;edu,30.2635,-97.7395,,,,0,
+example-registration-acc,Registration and Badge Pickup,registration,2027,sxsw,30.2633,-97.7401,2027-03-15T08:00:00-05:00,2027-03-21T18:00:00-05:00,Badge pickup for all pass types,0,
+example-lost-found-acc,Lost and Found,lost_found,2027,sxsw;edu,30.2636,-97.7398,,,,2,https://www.sxsw.com/icons/lost-found.png
+example-restroom-acc-l1,Restrooms (Level 1),restroom,2027,sxsw;edu,30.2638,-97.7393,,,,0,
+example-atm-acc,ATM,atm,2027,sxsw,30.2637,-97.7396,,,,1,
+example-first-aid-acc,First Aid and EMS Station,first_aid;ems,2027,sxsw;edu,30.2630,-97.7391,,,Staffed during venue hours,0,
+example-police-post-6th,Police Post,police,2027,sxsw,30.2672,-97.7404,,,,1,
+example-accessibility-desk-acc,Accessibility Desk,accessibility_desk,2027,sxsw;edu,30.2634,-97.7399,,,"Sign language interpreters, assistive listening",0,
+example-accessible-entrance-acc-e,Accessible Entrance (East),accessible_entrance,2027,sxsw;edu,30.2639,-97.7386,,,Step-free entry from Trinity Street,1,
+example-hazard-construction-4th,Construction Zone,safety_hazard,2027,sxsw,30.2655,-97.7412,,,Sidewalk closed on the north side,2,
+example-closure-6th-brazos-red-river,6th Street (Brazos to Red River),street_closure,2027,sxsw,30.2670,-97.7390,2027-03-15T18:00:00-05:00,2027-03-22T02:00:00-05:00,Closed to vehicles nightly,0,

@@ -252,6 +252,122 @@ test('a draft with no pois section still publishes, as an empty entries array', 
   assert.deepEqual(document.pois, {entries: []})
 })
 
+// --- street closures ------------------------------------------------------
+// Same hazard as the POI section: publish.mjs rebuilds the payload from a field
+// allowlist rather than copying the draft, so these are the tests that catch the whole
+// `closures` section being silently dropped at publish time.
+
+function closure(overrides = {}) {
+  return {
+    id: 'congress-ave-10th-to-7th',
+    name: 'Street Closure',
+    extent: 'Congress Ave from W 10th to E 7th',
+    year: 2027,
+    scopes: ['sxsw'],
+    path: [
+      [30.2701, -97.742],
+      [30.2688, -97.7419],
+      [30.267, -97.7418],
+    ],
+    windows: [
+      {date: '2027-03-16', from: '06:00', to: '11:00'},
+      {date: '2027-03-17', from: '06:00', to: '11:00'},
+    ],
+    updatedAt: '2027-03-12T09:41:00-05:00',
+    description: null,
+    order: 0,
+    ...overrides,
+  }
+}
+
+function draftWithClosures(entries) {
+  return {
+    banners: {clubhouse: [], loggedOut: [], common: []},
+    sponsors: {masterSponsors: [], majorSponsors: []},
+    closures: {entries},
+  }
+}
+
+test('the closures section survives publish instead of being dropped by the allowlist', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const {document} = publish({draft: draftWithClosures([closure()]), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.equal(document.closures.entries.length, 1)
+  assert.equal(document.closures.entries[0].id, 'congress-ave-10th-to-7th')
+})
+
+test('every closure field survives publish, path and windows included', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const entry = closure({description: 'Detour via Lavaca', scopes: ['sxsw', 'edu']})
+  const {document} = publish({draft: draftWithClosures([entry]), assetsDir, previous: null, outDir: makeOutDir()})
+  const published = document.closures.entries[0]
+  for (const field of ['name', 'extent', 'year', 'scopes', 'path', 'windows', 'description', 'order']) {
+    assert.deepEqual(published[field], entry[field], `${field} did not survive publish`)
+  }
+})
+
+test('a closure updatedAt is authored content and is never overwritten by the publish stamp', () => {
+  // Every other section's updatedAt is stamped by publish for image cache-busting. A
+  // closure's is the "last updated" line the detail sheet shows the attendee, so stamping
+  // it would replace real content with a publish time.
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const {document} = publish({
+    draft: draftWithClosures([closure()]),
+    assetsDir,
+    previous: null,
+    outDir: makeOutDir(),
+    now: '2026-01-01T00:00:00.000Z',
+  })
+  assert.equal(document.closures.entries[0].updatedAt, '2027-03-12T09:41:00-05:00')
+})
+
+test('an edited closure updatedAt is a change, so the revision moves', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const outDir = makeOutDir()
+  const first = publish({draft: draftWithClosures([closure()]), assetsDir, previous: null, outDir, now: '2026-01-01T00:00:00.000Z'})
+  const second = publish({
+    draft: draftWithClosures([closure({updatedAt: '2027-03-13T16:05:00-05:00'})]),
+    assetsDir,
+    previous: first.document,
+    outDir,
+    now: '2026-02-01T00:00:00.000Z',
+  })
+  assert.equal(second.unchanged, false)
+  assert.equal(second.document.revision, 2)
+})
+
+test('an unchanged closure draft is a no-op (idempotence)', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const outDir = makeOutDir()
+  const first = publish({draft: draftWithClosures([closure()]), assetsDir, previous: null, outDir, now: '2026-01-01T00:00:00.000Z'})
+  const second = publish({draft: draftWithClosures([closure()]), assetsDir, previous: first.document, outDir, now: '2026-02-01T00:00:00.000Z'})
+  assert.equal(second.unchanged, true)
+})
+
+test('closure entries are sorted by (order, id) in the published document', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const entries = [closure({id: 'c-b', order: 1}), closure({id: 'c-z', order: 0}), closure({id: 'c-a', order: 0})]
+  const {document} = publish({draft: draftWithClosures(entries), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.deepEqual(
+    document.closures.entries.map(e => e.id),
+    ['c-a', 'c-z', 'c-b'],
+  )
+})
+
+test('a closure with no order is published as order 0 rather than undefined', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const entry = closure()
+  delete entry.order
+  const {document} = publish({draft: draftWithClosures([entry]), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.equal(document.closures.entries[0].order, 0)
+})
+
+test('a draft with no closures section still publishes, as an empty entries array', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const draft = {banners: {clubhouse: [], loggedOut: [], common: [banner()]}, sponsors: {masterSponsors: [], majorSponsors: []}}
+  const {document} = publish({draft, assetsDir, previous: null, outDir: makeOutDir()})
+  assert.deepEqual(document.closures, {entries: []})
+})
+
 test('revision increments on an actual change', () => {
   const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
   const outDir = makeOutDir()
