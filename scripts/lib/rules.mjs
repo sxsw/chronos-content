@@ -13,7 +13,7 @@ import {join} from 'node:path'
  * adding an empty section never republishes anything, and the live document keeps whatever
  * key set it had when it was last published for a real reason.
  */
-export const TOP_LEVEL_SECTIONS = ['banners', 'sponsors', 'pois', 'closures', 'shuttles', 'links']
+export const TOP_LEVEL_SECTIONS = ['banners', 'sponsors', 'pois', 'closures', 'shuttles', 'links', 'venueCategories', 'eduEventTimes']
 
 export const ID_PATTERN = /^[a-z0-9-]+$/
 export const HEX_COLOR_PATTERN = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
@@ -237,7 +237,7 @@ function validateIdPrefix(id, label, mock, errors) {
   if (mock) {
     if (!id.startsWith(MOCK_ID_PREFIX)) {
       errors.push(
-        `${label}: id "${id}" must start with "${MOCK_ID_PREFIX}" — every POI and closure in content.mock.json is invented data, and the prefix is what tells it apart from the real thing at a glance`,
+        `${label}: id "${id}" must start with "${MOCK_ID_PREFIX}" — every row in content.mock.json is invented data, and the prefix is what tells it apart from the real thing at a glance`,
       )
     }
     return
@@ -635,8 +635,18 @@ export const LOCAL_TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/
  * `year` — a hard error here, not the warning the POI rows get: a closure or route whose
  * window sits in the wrong year draws a line that is never active, and there is no
  * legitimate reason for a per-day window to fall outside its own festival year.
+ *
+ * Two options exist for `eduEventTimes`, whose entries reuse this exact shape for one session
+ * rather than a list of closure days, and whose rules differ in only those two places:
+ *
+ * - `optionalTo` — `to` may be absent or `null`, meaning no published end time. A closure or a
+ *   route always has one; a session's end is the one part EDU may deliver later than the start.
+ * - `requireIncreasing` — `to` must be strictly after `from`, so the midnight crossing a closure
+ *   relies on is an **error**. A street closes overnight as a matter of routine; a session that
+ *   appears to end before it starts is a typo, and a window that silently ran to the next day
+ *   would land on the wrong festival day once the 04:00 rollover was applied.
  */
-function validateDayWindow(window, label, entryYear, kindNoun, errors) {
+function validateDayWindow(window, label, entryYear, kindNoun, errors, {optionalTo = false, requireIncreasing = false} = {}) {
   if (!isPlainObject(window)) {
     errors.push(`${label}: must be an object with date, from and to`)
     return
@@ -656,11 +666,25 @@ function validateDayWindow(window, label, entryYear, kindNoun, errors) {
 
   for (const field of ['from', 'to']) {
     const value = window[field]
+    if (optionalTo && field === 'to' && (value === undefined || value === null)) continue
     if (typeof value !== 'string' || !LOCAL_TIME_PATTERN.test(value)) {
       errors.push(
         `${label}: ${field} must be a local festival time written HH:MM on a 24-hour clock, e.g. "06:00" — not an ISO timestamp, and not an offset (the app reads it in the festival time zone)`,
       )
     }
+  }
+
+  if (
+    requireIncreasing &&
+    typeof window.from === 'string' &&
+    typeof window.to === 'string' &&
+    LOCAL_TIME_PATTERN.test(window.from) &&
+    LOCAL_TIME_PATTERN.test(window.to) &&
+    window.to <= window.from
+  ) {
+    errors.push(
+      `${label}: to (${window.to}) must be after from (${window.from}) — unlike a closure, a ${kindNoun} may not cross midnight, so leave to out rather than writing an end that precedes the start`,
+    )
   }
 }
 
@@ -1134,6 +1158,430 @@ function validateLinks(linksField, errors, warnings, mock) {
   warnOlderYears(entries, 'links.entries', warnings)
 }
 
+// ---------------------------------------------------------------------------
+// Venue categories (`venueCategories`)
+// ---------------------------------------------------------------------------
+
+/**
+ * **An overlay on the real venues feed, never a replacement for it.** Walked on 2026-12-30:
+ * the venue record carries **no** type, category, kind, layer or tag field of any sort. Its
+ * whole schema is `id`, `updated_at`, `name`, `parent_id`, `parent_venue_name`, `floor`,
+ * `accessible`, `age_policy`, `indoor_outdoor`, `mixhalo_url`, `venue_entry_info` and
+ * `location` (itself `address`, `lat_lon`, `city`, `postal_code`, `state`, `name`) — confirmed
+ * against `/api/mobile/docs/openapi.yaml`, which answers `200` with the same 71 804 bytes on
+ * `https://staging-schedule.sxsw.com` and `https://schedule.sxsw.com` alike.
+ *
+ * So one entry binds a **venue id** to one or more categories, and carries nothing else about
+ * the venue. The feed owns the name, the coordinates and the address; see
+ * {@link VENUE_IDENTITY_FIELDS} for the fields this section refuses by name rather than as a
+ * generic typo, and the README for the icon-by-icon reasoning behind the short enum.
+ */
+const VENUE_CATEGORY_FIELDS = ['id', 'venueId', 'categories', 'year', 'scopes', 'updatedAt', 'description', 'order']
+
+/**
+ * Stable machine keys for the venue layers **nothing else can tell the app about** — the whole
+ * of SCHED-4903's icon list minus everything already sourced somewhere, which is most of it:
+ *
+ * - Food, registration and street closures are `pois.food`, `pois.registration` and
+ *   {@link validateClosures}; shuttles (stops, routes, the route-line overlay) are
+ *   {@link validateShuttles}. All four are contracts in this repo already.
+ * - The three track-coloured layers — Innovation (orange), Film & TV (blue), Music (green) —
+ *   are the events feed's **`top_filter`**, whose only values on the 2027 feed are exactly
+ *   `Innovation Events`, `Music Events` and `Film & TV Events` (583 records; 365/138/41, with
+ *   39 carrying all three). A venue's track is the track of what is programmed in it, and the
+ *   app already joins `venue_id` both ways, so authoring a second copy here would be two
+ *   sources for one colour with no rule for which wins — and the authored copy would go stale
+ *   every time the programme moves, which it does until the festival ends.
+ * - Podcast and Exhibition venues are the same join one field over: `format` is `"Podcast"` and
+ *   `event_type`/`format` is `"exhibition"`/`"Exhibition"` on the events feed. That derivation
+ *   is "hosts at least one event of that format", which approximates a curated layer rather
+ *   than reproducing it; if SXSW ever states that the curated list differs, the key belongs
+ *   here and this comment is the record of why it was left out first.
+ * - "Venues" as a layer is the venues feed itself and needs no key at all.
+ *
+ * What is left has no source anywhere. `merch`, `activation`, `house` and `clubhouse` appear in
+ * no `event_type` (only `showcase`, `exhibition`, `panel` exist), no `format`, no `track` and no
+ * `top_filter`; `comedy` appears in none of them either, including the full 13-value `track`
+ * list. Brandon's note that Merch and Activations are routed through `event_type` does not hold
+ * against the live feed, which is why they are here and not refused the way the README refuses
+ * them as POI categories.
+ */
+export const VENUE_CATEGORIES = ['merch', 'comedy', 'activation', 'house', 'clubhouse']
+
+/**
+ * How the app may group the keys into map toggles. Display only, exactly as
+ * {@link POI_CATEGORY_GROUPS} is: `activation` and `house` are one icon in SCHED-4903
+ * ("Activations & Houses") but two kinds of place SXSW can name apart, and collapsing them
+ * here would throw away a distinction that cannot be recovered.
+ */
+export const VENUE_CATEGORY_GROUPS = {
+  merch: ['merch'],
+  comedy: ['comedy'],
+  activations: ['activation', 'house'],
+  clubhouse: ['clubhouse'],
+}
+
+/**
+ * At most one venue may be the Clubhouse, per festival year and per scope. **Clubhouse is a
+ * specific venue, not a layer** — `content.json` already carries a `banners.clubhouse` rail for
+ * the one place, and SCHED-4903 gives it its own house icon rather than a category icon. It is
+ * a key in {@link VENUE_CATEGORIES} only because pointing at that one venue is the thing the
+ * feed cannot do; the singleton rule below is what stops it drifting into a layer of many.
+ */
+export const MAX_CLUBHOUSE_VENUES_PER_SCOPE = 1
+
+/**
+ * Fields a venue-category entry must never carry, refused **by name** so the mistake explains
+ * itself instead of arriving as a generic unknown-field error. Every one of them is owned by
+ * the venues feed: a second copy here is free to disagree with it, and a pin drawn from the
+ * wrong copy lands on the wrong building while looking like valid data. `lat_lon` and
+ * `parent_id` are the feed's own spellings, included because the obvious way to write this
+ * entry wrongly is to paste a venue record into it.
+ */
+export const VENUE_IDENTITY_FIELDS = [
+  'name',
+  'venueName',
+  'latitude',
+  'longitude',
+  'lat_lon',
+  'latLon',
+  'address',
+  'location',
+  'floor',
+  'parent_id',
+  'parentId',
+  'parent_venue_name',
+]
+
+/**
+ * A venue id is a **foreign key**, like a link's `eventId`, so it goes through
+ * {@link EVENT_ID_PATTERN} rather than the lowercase {@link ID_PATTERN}: real ids are mixed
+ * case (`V0230`, `V2024`, as the venues feed shows) and the lowercase-only pattern would reject
+ * every one of them. The pattern is reused, not re-derived, so the two foreign-key fields in
+ * this document can never disagree about what a Chronos id may look like.
+ *
+ * **The validator cannot check that the venue exists**, because this document carries no list
+ * of venues and there is no lookup anywhere in this repo. It checks the id is well formed and
+ * nothing more. An entry naming a venue the app does not have is dropped by the app: a category
+ * with no venue has no pin to colour.
+ */
+function validateVenueCategory(item, index, seenIds, seenVenueYears, errors, mock) {
+  const label = `venueCategories.entries[${index}]`
+
+  if (!isPlainObject(item)) {
+    errors.push(`${label}: must be an object`)
+    return
+  }
+
+  for (const key of Object.keys(item)) {
+    if (VENUE_CATEGORY_FIELDS.includes(key)) continue
+    if (VENUE_IDENTITY_FIELDS.includes(key)) {
+      errors.push(
+        `${label}: must not carry "${key}" — the venues feed owns a venue's name, position and hierarchy, and this section only overlays categories onto a venue id. A second copy here is free to disagree with the feed and would put a pin on the wrong building.`,
+      )
+      continue
+    }
+    errors.push(`${label}: unknown field "${key}"`)
+  }
+
+  const id = item.id
+  if (typeof id !== 'string' || id.length === 0 || !ID_PATTERN.test(id)) {
+    errors.push(`${label}: id must be a non-empty string matching ${ID_PATTERN}`)
+  } else if (seenIds.has(id)) {
+    errors.push(`${label}: duplicate id "${id}" within venueCategories.entries`)
+  } else {
+    seenIds.add(id)
+  }
+
+  validateIdPrefix(id, label, mock, errors)
+
+  const named = `${label} (${typeof id === 'string' ? id : '?'})`
+
+  if (typeof item.venueId !== 'string' || item.venueId.length === 0 || !EVENT_ID_PATTERN.test(item.venueId)) {
+    errors.push(
+      `${named}: venueId must be a non-empty Chronos venue id matching ${EVENT_ID_PATTERN}, e.g. "V0230" — it is the venues feed's id, not an id authored here, so it is mixed case`,
+    )
+  }
+
+  const categories = item.categories
+  if (!Array.isArray(categories) || categories.length === 0) {
+    errors.push(`${named}: categories must be a non-empty array of category keys (${VENUE_CATEGORIES.join(', ')})`)
+  } else {
+    const seen = new Set()
+    for (const category of categories) {
+      if (typeof category !== 'string' || !VENUE_CATEGORIES.includes(category)) {
+        errors.push(`${named}: categories contains unknown key ${JSON.stringify(category)} (expected one of: ${VENUE_CATEGORIES.join(', ')})`)
+      } else if (seen.has(category)) {
+        errors.push(`${named}: categories lists "${category}" twice`)
+      } else {
+        seen.add(category)
+      }
+    }
+  }
+
+  if (item.description !== null && item.description !== undefined && typeof item.description !== 'string') {
+    errors.push(`${named}: description must be null or a string`)
+  }
+
+  validateScopes(item.scopes, named, errors)
+  validateFestivalYear(item.year, named, errors)
+  validateAuthoredUpdatedAt(item.updatedAt, named, errors)
+  validateDefaultedOrder(item.order, named, errors)
+
+  // One venue, one entry per festival year. Several categories on one venue go in the
+  // `categories` array — two entries for the same venue in the same year are a copy-paste, and
+  // the app has no rule for merging them. A second entry in a *different* year is the annual
+  // reset doing its job and is fine.
+  if (typeof item.venueId === 'string' && Number.isInteger(item.year)) {
+    const key = `${item.venueId}\u0000${item.year}`
+    if (seenVenueYears.has(key)) {
+      errors.push(
+        `${named}: venue "${item.venueId}" already has a ${item.year} entry — list several categories in one entry's categories array rather than writing the venue twice`,
+      )
+    } else {
+      seenVenueYears.add(key)
+    }
+  }
+}
+
+/**
+ * Validates the optional `venueCategories` section. Absent is fine and is what a consumer must
+ * tolerate — see {@link validateShuttles}.
+ */
+function validateVenueCategories(categoriesField, errors, warnings, mock) {
+  if (categoriesField === undefined) return
+
+  if (!isPlainObject(categoriesField)) {
+    errors.push('venueCategories must be an object with an entries array')
+    return
+  }
+  for (const key of Object.keys(categoriesField)) {
+    if (key !== 'entries') errors.push(`venueCategories has unknown field "${key}"`)
+  }
+  if (!Array.isArray(categoriesField.entries)) {
+    errors.push('venueCategories.entries must be an array')
+    return
+  }
+
+  const entries = categoriesField.entries
+  const seenIds = new Set()
+  const seenVenueYears = new Set()
+  entries.forEach((item, index) => validateVenueCategory(item, index, seenIds, seenVenueYears, errors, mock))
+
+  // The Clubhouse singleton, per (year, scope): two venues both claiming to be *the* Clubhouse
+  // is a layer, which is exactly what it is not.
+  const clubhouseByScopeYear = new Map()
+  for (const item of entries) {
+    if (!isPlainObject(item) || !Array.isArray(item.categories) || !item.categories.includes('clubhouse')) continue
+    if (!Array.isArray(item.scopes) || !Number.isInteger(item.year)) continue
+    for (const scope of item.scopes) {
+      if (typeof scope !== 'string') continue
+      const key = `${scope}\u0000${item.year}`
+      const claimed = clubhouseByScopeYear.get(key)
+      if (claimed === undefined) {
+        clubhouseByScopeYear.set(key, item)
+      } else {
+        errors.push(
+          `venueCategories.entries (${item.id ?? '?'}): a second venue claims "clubhouse" for ${scope} ${item.year} — "${claimed.venueId}" already does. The Clubhouse is one specific venue, not a layer, so at most ${MAX_CLUBHOUSE_VENUES_PER_SCOPE} venue may carry the key per festival and year.`,
+        )
+      }
+    }
+  }
+
+  warnOlderYears(entries, 'venueCategories.entries', warnings)
+
+  // Same reasoning as the POI layers, and collapsed into one line for the same reason: a
+  // category key with no records is a layer the app can only ever draw empty, and with the
+  // normal state before SXSW authors any of this being "all of them", one warning per key
+  // would drown out every other finding in the run.
+  const years = entries.filter(isPlainObject).map(item => item.year).filter(Number.isInteger)
+  const currentYear = years.length > 0 ? Math.max(...years) : null
+  const live = new Set()
+  if (currentYear !== null) {
+    for (const item of entries) {
+      if (!isPlainObject(item) || item.year !== currentYear || !Array.isArray(item.categories)) continue
+      for (const category of item.categories) live.add(category)
+    }
+  }
+  const emptyCategories = VENUE_CATEGORIES.filter(category => !live.has(category))
+  if (emptyCategories.length > 0) {
+    const yearText = currentYear !== null ? currentYear : 'any year'
+    const plural = emptyCategories.length !== 1
+    const list = emptyCategories.map(category => `"${category}"`).join(', ')
+    warnings.push(
+      `venueCategories: ${emptyCategories.length} categor${plural ? 'ies' : 'y'} ${plural ? 'have' : 'has'} no entries for ${yearText} — the app would render ${plural ? 'each' : 'it'} as an always-empty layer: ${list}`,
+    )
+  }
+}
+
+// ---------------------------------------------------------------------------
+// EDU session times (`eduEventTimes`)
+// ---------------------------------------------------------------------------
+
+/**
+ * **A preview-mode testing aid, and the riskiest contract in this repo.** Walked on 2026-12-30:
+ * SXSW EDU serves **449 sessions with `date`, `start_time`, `end_time` and `time_display` all
+ * `null`** on the 2027 mobile API (and 1 080 on staging / 1 079 on production for 2026), on both
+ * `https://staging-schedule.sxswedu.com` and `https://schedule.sxswedu.com`. `/api/web/features`
+ * answers `preview_mode: true` on both EDU hosts, and the OpenAPI document — byte-identical to
+ * SXSW's — says a time is `null` "when times are hidden (preview mode, or times turned off)", so
+ * the nulls are the deployment's state rather than missing records. EDU's web API does answer
+ * (`features`, `announcements`, `statuses`, `landing_lists` are all `200` JSON), but the only
+ * dated thing in it is `/api/web/statuses`, which carries a `date` for 123 of the 449 sessions
+ * (126 on production) and **every one of them is `2027-03-13`**, EDU's opening day, with no times
+ * at all. One day is not day *tabs*, so there is still nothing to verify SCHED-5317 against.
+ *
+ * Hence this section: an overlay of invented dates and times onto real EDU event ids, so a
+ * non-production build can exercise the dated Schedule path that the live corpus cannot reach.
+ *
+ * It is **not** content. It must never be consumed by a production build, it is why
+ * {@link validateEduEventTimes} refuses any entry in `content.json` outright rather than merely
+ * fencing the ids, and it is **deleted** the moment EDU serves real dates.
+ */
+const EDU_EVENT_TIME_FIELDS = ['id', 'eventId', 'window', 'year', 'scopes', 'updatedAt', 'order']
+
+/**
+ * The only scope an `eduEventTimes` entry may claim. Applying invented times to SXSW would
+ * overwrite **real** ones: the SXSW feed serves `date` and `start_time` today, so an overlay
+ * there is not filling a gap, it is contradicting the schedule an attendee is standing in.
+ */
+export const EDU_EVENT_TIME_SCOPES = ['edu']
+
+/**
+ * Fields an `eduEventTimes` entry must never carry, refused by name for the same reason
+ * {@link VENUE_IDENTITY_FIELDS} are: the events feed owns every one of them, and a second copy
+ * that disagrees is worse than no copy. An entry is an id, a window, and the usual metadata.
+ */
+export const EVENT_IDENTITY_FIELDS = ['name', 'title', 'venueId', 'venue_id', 'format', 'event_type', 'eventType', 'track', 'image', 'thumbnail']
+
+function validateEduEventTime(item, index, seenIds, seenEventYears, errors, mock) {
+  const label = `eduEventTimes.entries[${index}]`
+
+  if (!isPlainObject(item)) {
+    errors.push(`${label}: must be an object`)
+    return
+  }
+
+  for (const key of Object.keys(item)) {
+    if (EDU_EVENT_TIME_FIELDS.includes(key)) continue
+    if (EVENT_IDENTITY_FIELDS.includes(key)) {
+      errors.push(
+        `${label}: must not carry "${key}" — the events feed owns a session's identity, and this section only overlays a date and times onto an event id. An entry is an id, a window and metadata, nothing else.`,
+      )
+      continue
+    }
+    errors.push(`${label}: unknown field "${key}"`)
+  }
+
+  const id = item.id
+  if (typeof id !== 'string' || id.length === 0 || !ID_PATTERN.test(id)) {
+    errors.push(`${label}: id must be a non-empty string matching ${ID_PATTERN}`)
+  } else if (seenIds.has(id)) {
+    errors.push(`${label}: duplicate id "${id}" within eduEventTimes.entries`)
+  } else {
+    seenIds.add(id)
+  }
+
+  validateIdPrefix(id, label, mock, errors)
+
+  const named = `${label} (${typeof id === 'string' ? id : '?'})`
+
+  if (typeof item.eventId !== 'string' || item.eventId.length === 0 || !EVENT_ID_PATTERN.test(item.eventId)) {
+    errors.push(
+      `${named}: eventId must be a non-empty Chronos event id matching ${EVENT_ID_PATTERN}, e.g. "OE47263" — it is the API's id, not an id authored here, so it is mixed case`,
+    )
+  }
+
+  // `['edu']` and nothing else, checked before the shared scope rule so the specific reason is
+  // what the author reads. `scopes` is still an array rather than a constant the validator could
+  // imply, so an entry says out loud which festival it belongs to exactly as every other row does.
+  if (Array.isArray(item.scopes) && item.scopes.some(scope => scope !== 'edu')) {
+    errors.push(
+      `${named}: scopes must be exactly ["edu"] — this section exists because EDU is in preview mode and serves no times at all. Applying it to SXSW would overwrite real times with invented ones.`,
+    )
+  } else {
+    validateScopes(item.scopes, named, errors)
+  }
+
+  validateFestivalYear(item.year, named, errors)
+
+  // One session, one window: the `{date, from, to}` shape closures and routes already use, as a
+  // single object rather than a list, because a session happens once. `to` may be left out (no
+  // published end time) and may not precede `from` — see validateDayWindow's options.
+  if (item.window === undefined || item.window === null) {
+    errors.push(`${named}: window must be a {date, from, to} object — the date and start time are the whole point of the entry`)
+  } else {
+    validateDayWindow(item.window, `${named}: window`, item.year, 'session', errors, {optionalTo: true, requireIncreasing: true})
+  }
+
+  validateAuthoredUpdatedAt(item.updatedAt, named, errors)
+  validateDefaultedOrder(item.order, named, errors)
+
+  // One entry per event per year. A session starts once; two entries would be two answers to
+  // "when is this?", and the app has no rule for picking.
+  if (typeof item.eventId === 'string' && Number.isInteger(item.year)) {
+    const key = `${item.eventId}\u0000${item.year}`
+    if (seenEventYears.has(key)) {
+      errors.push(`${named}: event "${item.eventId}" already has a ${item.year} entry — a session starts once, so two windows for it are two answers to the same question`)
+    } else {
+      seenEventYears.add(key)
+    }
+  }
+}
+
+/**
+ * Validates the optional `eduEventTimes` section. Absent is fine and is what a consumer must
+ * tolerate; an **empty** section in `content.json` is fine too, and is what that file carries.
+ *
+ * A non-empty one in `content.json` is a hard error, and that is stronger than the `mock-`
+ * prefix fence every other section gets on purpose. The prefix fence refuses a *mock-looking*
+ * id; it would happily accept `edu-times-pp1163735`. Dates drive the entire Schedule screen —
+ * the day tabs, "Today", the now-marker, every agenda ordering — so an invented date published
+ * to `content.json` is live on a production schedule within a minute of a push to `main`, and
+ * an attendee reads it as the time to be in the room. There is no legitimate reason for this
+ * section to carry a row in the production document, so the validator refuses it outright
+ * rather than relying on whoever copy-pasted it having used the right prefix.
+ */
+function validateEduEventTimes(timesField, errors, warnings, mock) {
+  if (timesField === undefined) return
+
+  if (!isPlainObject(timesField)) {
+    errors.push('eduEventTimes must be an object with an entries array')
+    return
+  }
+  for (const key of Object.keys(timesField)) {
+    if (key !== 'entries') errors.push(`eduEventTimes has unknown field "${key}"`)
+  }
+  if (!Array.isArray(timesField.entries)) {
+    errors.push('eduEventTimes.entries must be an array')
+    return
+  }
+
+  const entries = timesField.entries
+
+  if (!mock && entries.length > 0) {
+    errors.push(
+      `eduEventTimes.entries carries ${entries.length} entr${entries.length === 1 ? 'y' : 'ies'} in content.json — this section is a preview-mode testing aid and may carry rows in content.mock.json only. Dates drive the whole Schedule screen, and content.json is live on every production build within a minute of a push to main.`,
+    )
+    return
+  }
+
+  const seenIds = new Set()
+  const seenEventYears = new Set()
+  entries.forEach((item, index) => validateEduEventTime(item, index, seenIds, seenEventYears, errors, mock))
+
+  warnOlderYears(entries, 'eduEventTimes.entries', warnings)
+
+  // Said out loud on every run that carries one, because the whole section is a temporary prop:
+  // the reason it exists disappears the day EDU turns preview mode off, and nothing else in the
+  // document will remind anyone to delete it.
+  if (entries.length > 0) {
+    warnings.push(
+      `eduEventTimes: ${entries.length} invented session time(s) — a preview-mode testing aid for SCHED-5317, never content. No production build may read this section, and it must be deleted once EDU serves real dates.`,
+    )
+  }
+}
+
 function validateItem(item, index, kind, fields, assetsDir, seenIds, errors, warnings) {
   const label = `${kind}[${index}]`
 
@@ -1256,12 +1704,14 @@ export function validateDocument(doc, {assetsDir, mock = false}) {
   }
 
   // Validated before the banners/sponsors early return, so a draft with a broken
-  // banners block still reports everything wrong with its POI, closure, shuttle and link
-  // rows in the same run.
+  // banners block still reports everything wrong with its POI, closure, shuttle, link,
+  // venue-category and EDU-time rows in the same run.
   const poiEntries = validatePois(doc.pois, assetsDir, errors, warnings, mock)
   validateClosures(doc.closures, errors, warnings, mock)
   validateShuttles(doc.shuttles, errors, warnings, mock)
   validateLinks(doc.links, errors, warnings, mock)
+  validateVenueCategories(doc.venueCategories, errors, warnings, mock)
+  validateEduEventTimes(doc.eduEventTimes, errors, warnings, mock)
 
   const bannersField = doc.banners
   const clubhouseBanners = isPlainObject(bannersField) && Array.isArray(bannersField.clubhouse) ? bannersField.clubhouse : null

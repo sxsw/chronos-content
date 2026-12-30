@@ -166,12 +166,52 @@ function linkRow(link) {
   </div>`
 }
 
+/**
+ * One venue-category row. The venue id is shown as written and there is deliberately **no**
+ * name, coordinate or address column: this section overlays categories onto the real venues
+ * feed, and nothing in this document can say where `V0230` is — or check that it exists.
+ */
+function venueCategoryRow(entry) {
+  const categories = Array.isArray(entry.categories) ? entry.categories.join(', ') : '—'
+  return `<div class="poi">
+    <div><strong>venue ${escapeHtml(String(entry.venueId))}</strong> <span class="poi-meta">${escapeHtml(entry.id)}</span></div>
+    <div class="poi-meta">${escapeHtml(categories)} &middot; ${escapeHtml(String(entry.year))} &middot; ${escapeHtml(
+      Array.isArray(entry.scopes) ? entry.scopes.join('/') : '—',
+    )}</div>
+    ${entry.description ? `<div class="poi-meta">${escapeHtml(String(entry.description))}</div>` : ''}
+    <div class="poi-meta">updated ${escapeHtml(String(entry.updatedAt ?? '—'))}</div>
+  </div>`
+}
+
+/**
+ * One EDU session time. The window is shown as the author wrote it — a festival day plus local
+ * 24-hour times, never converted — because converting it here is exactly the mistake the format
+ * exists to prevent. A missing `to` reads "no published end time", as a route's absent service
+ * hours do.
+ */
+function eduEventTimeRow(entry) {
+  const window = entry.window !== null && typeof entry.window === 'object' ? entry.window : {}
+  const hasFrom = typeof window.from === 'string'
+  const windowText = !hasFrom
+    ? 'no window'
+    : `${escapeHtml(String(window.date))} ${escapeHtml(window.from)}–${typeof window.to === 'string' ? escapeHtml(window.to) : 'no published end time'}`
+  return `<div class="poi">
+    <div><strong>event ${escapeHtml(String(entry.eventId))}</strong> <span class="poi-meta">${escapeHtml(entry.id)}</span></div>
+    <div class="poi-meta">${windowText} &middot; ${escapeHtml(String(entry.year))} &middot; ${escapeHtml(
+      Array.isArray(entry.scopes) ? entry.scopes.join('/') : '—',
+    )}</div>
+    <div class="poi-meta">updated ${escapeHtml(String(entry.updatedAt ?? '—'))}</div>
+  </div>`
+}
+
 export function renderPreview(document, warnings = []) {
   const poiEntries = [...(document.pois?.entries ?? [])].sort(byOrderThenId)
   const closureEntries = [...(document.closures?.entries ?? [])].sort(byOrderThenId)
   const shuttleRoutes = [...(document.shuttles?.routes ?? [])].sort(byOrderThenId)
   const shuttleStops = [...(document.shuttles?.stops ?? [])].sort(byOrderThenId)
   const linkEntries = [...(document.links?.entries ?? [])].sort(byOrderThenId)
+  const venueCategoryEntries = [...(document.venueCategories?.entries ?? [])].sort(byOrderThenId)
+  const eduEventTimeEntries = [...(document.eduEventTimes?.entries ?? [])].sort(byOrderThenId)
   const clubhouseBanners = [...document.banners.clubhouse].sort(byOrderThenId)
   const loggedOutBanners = [...document.banners.loggedOut].sort(byOrderThenId)
   const commonBanners = [...document.banners.common].sort(byOrderThenId)
@@ -229,7 +269,7 @@ export function renderPreview(document, warnings = []) {
 <body>
   <header>
     <h1>Chronos content — revision ${document.revision}</h1>
-    <p>Published ${escapeHtml(document.updatedAt)} &middot; ${totalBanners} banner(s) &middot; ${sponsors.length} sponsor(s) &middot; ${poiEntries.length} POI(s) &middot; ${closureEntries.length} closure(s) &middot; ${shuttleRoutes.length} shuttle route(s) &middot; ${shuttleStops.length} stop(s) &middot; ${linkEntries.length} event link(s)</p>
+    <p>Published ${escapeHtml(document.updatedAt)} &middot; ${totalBanners} banner(s) &middot; ${sponsors.length} sponsor(s) &middot; ${poiEntries.length} POI(s) &middot; ${closureEntries.length} closure(s) &middot; ${shuttleRoutes.length} shuttle route(s) &middot; ${shuttleStops.length} stop(s) &middot; ${linkEntries.length} event link(s) &middot; ${venueCategoryEntries.length} venue categor${venueCategoryEntries.length === 1 ? 'y' : 'ies'} &middot; ${eduEventTimeEntries.length} EDU session time(s)</p>
     ${warningsHtml}
   </header>
   <section>
@@ -266,6 +306,16 @@ export function renderPreview(document, warnings = []) {
   <section>
     <h2>Event links</h2>
     ${linkEntries.length === 0 ? '<p>none</p>' : linkEntries.map(linkRow).join('\n')}
+  </section>
+  <section>
+    <h2>Venue categories</h2>
+    <p class="poi-meta">An overlay on the venues feed: a venue id plus its categories, and deliberately no name, coordinates or address.</p>
+    ${venueCategoryEntries.length === 0 ? '<p>none</p>' : venueCategoryEntries.map(venueCategoryRow).join('\n')}
+  </section>
+  <section>
+    <h2>EDU session times</h2>
+    <p class="poi-meta">A preview-mode testing aid, never content: invented dates and times for SXSW EDU, which serves none while it is in preview mode. No production build may read this section.</p>
+    ${eduEventTimeEntries.length === 0 ? '<p>none</p>' : eduEventTimeEntries.map(eduEventTimeRow).join('\n')}
   </section>
 </body>
 </html>

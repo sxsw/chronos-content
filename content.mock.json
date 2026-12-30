@@ -648,5 +648,143 @@
         "order": 1
       }
     ]
+  },
+  "venueCategories": {
+    "entries": [
+      {
+        "id": "mock-venue-merch-v2043",
+        "venueId": "V2043",
+        "categories": ["merch"],
+        "year": 2027,
+        "scopes": ["sxsw", "edu"],
+        "updatedAt": "2026-12-30T11:00:00-06:00",
+        "description": "Invented: the merch store both festivals send attendees to.",
+        "order": 0
+      },
+      {
+        "id": "mock-venue-comedy-v0230",
+        "venueId": "V0230",
+        "categories": ["comedy"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "updatedAt": "2026-12-30T11:00:00-06:00",
+        "order": 1
+      },
+      {
+        "id": "mock-venue-activation-house-v0304",
+        "venueId": "V0304",
+        "categories": ["activation", "house"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "updatedAt": "2026-12-30T11:00:00-06:00",
+        "description": "Invented: a hotel takeover that is both a named house and a brand activation.",
+        "order": 2
+      },
+      {
+        "id": "mock-venue-activation-v1472",
+        "venueId": "V1472",
+        "categories": ["activation"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "updatedAt": "2026-12-30T11:00:00-06:00",
+        "description": null,
+        "order": 3
+      },
+      {
+        "id": "mock-venue-clubhouse-v0301",
+        "venueId": "V0301",
+        "categories": ["clubhouse"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "updatedAt": "2026-12-30T11:00:00-06:00",
+        "description": "Invented: the one SXSW Clubhouse. At most one venue may carry this key per festival and year.",
+        "order": 4
+      }
+    ]
+  },
+  "eduEventTimes": {
+    "entries": [
+      {
+        "id": "mock-edu-times-pp1163735",
+        "eventId": "PP1163735",
+        "window": {"date": "2027-03-13", "from": "09:30", "to": "10:30"},
+        "year": 2027,
+        "scopes": ["edu"],
+        "updatedAt": "2026-12-30T11:00:00-06:00",
+        "order": 0
+      },
+      {
+        "id": "mock-edu-times-pp1163749",
+        "eventId": "PP1163749",
+        "window": {"date": "2027-03-13", "from": "11:00", "to": "12:00"},
+        "year": 2027,
+        "scopes": ["edu"],
+        "updatedAt": "2026-12-30T11:00:00-06:00",
+        "order": 1
+      },
+      {
+        "id": "mock-edu-times-pp1163803",
+        "eventId": "PP1163803",
+        "window": {"date": "2027-03-13", "from": "13:30", "to": "14:30"},
+        "year": 2027,
+        "scopes": ["edu"],
+        "updatedAt": "2026-12-30T11:00:00-06:00",
+        "order": 2
+      },
+      {
+        "id": "mock-edu-times-oe47267",
+        "eventId": "OE47267",
+        "window": {"date": "2027-03-13", "from": "17:00"},
+        "year": 2027,
+        "scopes": ["edu"],
+        "updatedAt": "2026-12-30T11:00:00-06:00",
+        "order": 3
+      },
+      {
+        "id": "mock-edu-times-pp1163808",
+        "eventId": "PP1163808",
+        "window": {"date": "2027-03-14", "from": "09:00", "to": "10:00"},
+        "year": 2027,
+        "scopes": ["edu"],
+        "updatedAt": "2026-12-30T11:00:00-06:00",
+        "order": 4
+      },
+      {
+        "id": "mock-edu-times-pp1163809",
+        "eventId": "PP1163809",
+        "window": {"date": "2027-03-14", "from": "14:00", "to": "15:30"},
+        "year": 2027,
+        "scopes": ["edu"],
+        "updatedAt": "2026-12-30T11:00:00-06:00",
+        "order": 5
+      },
+      {
+        "id": "mock-edu-times-pp1163850",
+        "eventId": "PP1163850",
+        "window": {"date": "2027-03-15", "from": "10:00", "to": "11:00"},
+        "year": 2027,
+        "scopes": ["edu"],
+        "updatedAt": "2026-12-30T11:00:00-06:00",
+        "order": 6
+      },
+      {
+        "id": "mock-edu-times-pp1168005",
+        "eventId": "PP1168005",
+        "window": {"date": "2027-03-15", "from": "15:00", "to": "16:00"},
+        "year": 2027,
+        "scopes": ["edu"],
+        "updatedAt": "2026-12-30T11:00:00-06:00",
+        "order": 7
+      },
+      {
+        "id": "mock-edu-times-pp1168013",
+        "eventId": "PP1168013",
+        "window": {"date": "2027-03-16", "from": "09:30", "to": "11:00"},
+        "year": 2027,
+        "scopes": ["edu"],
+        "updatedAt": "2026-12-30T11:00:00-06:00",
+        "order": 8
+      }
+    ]
   }
 }

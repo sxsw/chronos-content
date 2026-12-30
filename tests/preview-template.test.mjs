@@ -286,6 +286,91 @@ test('renders an event link with its kind, event id and URL', () => {
   assert.match(html, /https:\/\/www\.goodreads\.com\/book\/show\/0000000-a-title/)
 })
 
+test('a document with no venueCategories or eduEventTimes section still renders', () => {
+  const html = renderPreview(document, [])
+  assert.match(html, /Venue categories/)
+  assert.match(html, /EDU session times/)
+})
+
+test('renders a venue category with its venue id, categories and scopes, and no venue identity', () => {
+  const html = renderPreview(
+    {
+      ...document,
+      venueCategories: {
+        entries: [
+          {
+            id: 'mock-venue-activation-house-v0304',
+            venueId: 'V0304',
+            categories: ['activation', 'house'],
+            year: 2027,
+            scopes: ['sxsw', 'edu'],
+            updatedAt: '2026-12-30T11:00:00-06:00',
+            description: 'A hotel takeover',
+            order: 0,
+          },
+        ],
+      },
+    },
+    [],
+  )
+  assert.match(html, /venue V0304/)
+  assert.match(html, /activation, house/)
+  assert.match(html, /sxsw\/edu/)
+  assert.match(html, /A hotel takeover/)
+  assert.match(html, /updated 2026-12-30T11:00:00-06:00/)
+  // The preview is the published document rendered, so the absence of a name column here is the
+  // same guarantee the validator gives: this section never carries one.
+  assert.doesNotMatch(html, /The Driskill/)
+})
+
+test('renders an EDU session time as the day and local times the author wrote', () => {
+  const html = renderPreview(
+    {
+      ...document,
+      eduEventTimes: {
+        entries: [
+          {
+            id: 'mock-edu-times-pp1163735',
+            eventId: 'PP1163735',
+            window: {date: '2027-03-13', from: '09:30', to: '10:30'},
+            year: 2027,
+            scopes: ['edu'],
+            updatedAt: '2026-12-30T11:00:00-06:00',
+            order: 0,
+          },
+        ],
+      },
+    },
+    [],
+  )
+  assert.match(html, /event PP1163735/)
+  assert.match(html, /2027-03-13 09:30–10:30/)
+  assert.match(html, /preview-mode testing aid/)
+})
+
+test('an EDU session with no end renders as "no published end time"', () => {
+  const html = renderPreview(
+    {
+      ...document,
+      eduEventTimes: {
+        entries: [
+          {
+            id: 'mock-edu-times-oe47267',
+            eventId: 'OE47267',
+            window: {date: '2027-03-13', from: '17:00'},
+            year: 2027,
+            scopes: ['edu'],
+            updatedAt: '2026-12-30T11:00:00-06:00',
+            order: 0,
+          },
+        ],
+      },
+    },
+    [],
+  )
+  assert.match(html, /2027-03-13 17:00–no published end time/)
+})
+
 test('an always-on POI renders as "always on"', () => {
   const html = renderPreview(
     {

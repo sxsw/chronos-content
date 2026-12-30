@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {LINK_KINDS, MOCK_ID_PREFIX, POI_CATEGORIES, SEED_ID_PREFIX, validateDocument} from '../scripts/lib/rules.mjs'
+import {LINK_KINDS, MOCK_ID_PREFIX, POI_CATEGORIES, SEED_ID_PREFIX, VENUE_CATEGORIES, validateDocument} from '../scripts/lib/rules.mjs'
 import {DOCUMENTS, runAll} from '../scripts/validate.mjs'
 
 const TESTS_DIR = dirname(fileURLToPath(import.meta.url))
@@ -29,6 +29,8 @@ function mockRows(content) {
     ...content.shuttles.routes,
     ...content.shuttles.stops,
     ...content.links.entries,
+    ...content.venueCategories.entries,
+    ...content.eduEventTimes.entries,
   ]
 }
 
@@ -116,7 +118,34 @@ function eventLink(overrides = {}) {
   }
 }
 
-function docWith({pois = [], closures = [], shuttles, links = [], banners, sponsors} = {}) {
+function venueCategory(overrides = {}) {
+  return {
+    id: 'comedy-v0230',
+    venueId: 'V0230',
+    categories: ['comedy'],
+    year: 2027,
+    scopes: ['sxsw'],
+    updatedAt: '2026-12-30T11:00:00-06:00',
+    description: null,
+    order: 0,
+    ...overrides,
+  }
+}
+
+function eduTime(overrides = {}) {
+  return {
+    id: 'edu-times-pp1163735',
+    eventId: 'PP1163735',
+    window: {date: '2027-03-13', from: '09:30', to: '10:30'},
+    year: 2027,
+    scopes: ['edu'],
+    updatedAt: '2026-12-30T11:00:00-06:00',
+    order: 0,
+    ...overrides,
+  }
+}
+
+function docWith({pois = [], closures = [], shuttles, links = [], venueCategories = [], eduEventTimes = [], banners, sponsors} = {}) {
   return {
     banners: banners ?? {clubhouse: [], loggedOut: [], common: []},
     sponsors: sponsors ?? {masterSponsors: [], majorSponsors: []},
@@ -124,6 +153,8 @@ function docWith({pois = [], closures = [], shuttles, links = [], banners, spons
     closures: {entries: closures},
     shuttles: shuttles ?? {routes: [], stops: []},
     links: {entries: links},
+    venueCategories: {entries: venueCategories},
+    eduEventTimes: {entries: eduEventTimes},
   }
 }
 
@@ -164,6 +195,35 @@ test('a mock- shuttle or link id is an error in content.json', () => {
       errors.join('; '),
     )
   }
+})
+
+test('a mock- venue-category id is an error in content.json', () => {
+  const errors = errorsFor(docWith({venueCategories: [venueCategory({id: `${MOCK_ID_PREFIX}comedy`})]}), false)
+  assert.ok(
+    errors.some(e => e.includes(MOCK_ID_PREFIX) && e.includes('content.mock.json only')),
+    errors.join('; '),
+  )
+})
+
+test('a venue-category id without the mock- prefix is an error in content.mock.json', () => {
+  const errors = errorsFor(docWith({venueCategories: [venueCategory()]}), true)
+  assert.ok(errors.some(e => e.includes(`must start with "${MOCK_ID_PREFIX}"`)), errors.join('; '))
+})
+
+test('an EDU session time is refused in content.json whatever its prefix, and required to carry mock- in the other', () => {
+  // The one asymmetry: the prefix fence is not enough for this section, because the fence only
+  // refuses a mock-looking id and dates drive the whole Schedule screen. content.json may not
+  // carry a row at all.
+  for (const id of [`${MOCK_ID_PREFIX}edu-times`, 'edu-times-pp1163735']) {
+    const errors = errorsFor(docWith({eduEventTimes: [eduTime({id})]}), false)
+    assert.ok(errors.some(e => e.includes('may carry rows in content.mock.json only')), `${id}: ${errors.join('; ')}`)
+  }
+  assert.ok(
+    errorsFor(docWith({eduEventTimes: [eduTime({id: 'edu-times-pp1163735'})]}), true).some(e =>
+      e.includes(`must start with "${MOCK_ID_PREFIX}"`),
+    ),
+  )
+  assert.deepEqual(errorsFor(docWith({eduEventTimes: [eduTime({id: `${MOCK_ID_PREFIX}edu-times`})]}), true), [])
 })
 
 test('a shuttle or link id without the mock- prefix is an error in content.mock.json', () => {
@@ -270,15 +330,19 @@ test('the committed content.json declares every map and link section, empty', ()
   assert.deepEqual(content.closures, {entries: []})
   assert.deepEqual(content.shuttles, {routes: [], stops: []})
   assert.deepEqual(content.links, {entries: []})
+  assert.deepEqual(content.venueCategories, {entries: []})
+  assert.deepEqual(content.eduEventTimes, {entries: []})
 })
 
-test('the committed content.json carries no POI, closure, shuttle or link rows at all', () => {
+test('the committed content.json carries no POI, closure, shuttle, link, venue-category or EDU-time rows at all', () => {
   const content = loadContent('content.json')
   assert.deepEqual(content.pois.entries, [])
   assert.deepEqual(content.closures.entries, [])
   assert.deepEqual(content.shuttles.routes, [])
   assert.deepEqual(content.shuttles.stops, [])
   assert.deepEqual(content.links.entries, [])
+  assert.deepEqual(content.venueCategories.entries, [])
+  assert.deepEqual(content.eduEventTimes.entries, [])
 })
 
 // --- content.mock.json is valid and complete --------------------------------
@@ -315,6 +379,67 @@ test('content.mock.json covers every link kind — the tripwire for a new kind n
   const covered = new Set(loadContent('content.mock.json').links.entries.map(entry => entry.kind))
   const missing = LINK_KINDS.filter(kind => !covered.has(kind))
   assert.deepEqual(missing, [], `content.mock.json has no link entry of kind: ${missing.join(', ')}`)
+})
+
+test('content.mock.json covers every venue category — the tripwire for a new category nobody mocked', () => {
+  // Same reasoning as the POI category and link kind tripwires.
+  const covered = new Set(loadContent('content.mock.json').venueCategories.entries.flatMap(entry => entry.categories))
+  const missing = VENUE_CATEGORIES.filter(category => !covered.has(category))
+  assert.deepEqual(missing, [], `content.mock.json has no venue entry for: ${missing.join(', ')}`)
+})
+
+test('content.mock.json has no always-empty venue layer warning', () => {
+  const {warnings} = validateDocument(loadContent('content.mock.json'), {assetsDir: IMAGES, mock: true})
+  assert.ok(!warnings.some(w => w.includes('venueCategories') && w.includes('always-empty layer')), warnings.join('; '))
+})
+
+test('every mock venue category points at a real staging venue id and shadows none of its identity', () => {
+  // QA's pins have to land on real venues, so the ids are the staging feed's own (V0230, V0301,
+  // V0304, V1472, V2043 — 50 venues, 8 of them roots). And the whole point of the section is that
+  // it overlays those venues rather than describing them, so not one entry may carry a name, a
+  // coordinate or an address.
+  const entries = loadContent('content.mock.json').venueCategories.entries
+  assert.ok(entries.length >= 5, `expected at least one entry per category, found ${entries.length}`)
+  for (const entry of entries) {
+    assert.match(entry.venueId, /^V\d{4}$/, `${entry.id} does not name a Chronos venue id`)
+    for (const field of ['name', 'latitude', 'longitude', 'address', 'location']) {
+      assert.ok(!(field in entry), `${entry.id} carries ${field}, which the venues feed owns`)
+    }
+  }
+  assert.ok(entries.some(e => e.categories.length > 1), 'expected a venue carrying two categories')
+  assert.ok(entries.some(e => e.scopes.length === 2), 'expected a venue shared by both festivals')
+  assert.equal(entries.filter(e => e.categories.includes('clubhouse')).length, 1, 'the Clubhouse is one venue, not a layer')
+})
+
+test('content.mock.json spreads EDU session times across the EDU festival days', () => {
+  // SXSW EDU 2027 runs March 13-16. Day tabs cannot be verified against a single day, which is
+  // all EDU's own /api/web/statuses offers, so the mock spreads sessions over the four days —
+  // with one day carrying several and one carrying exactly one, because a tab with one session
+  // and a tab with many are different renders.
+  const entries = loadContent('content.mock.json').eduEventTimes.entries
+  assert.ok(entries.length >= 4, `expected at least one session per EDU day, found ${entries.length}`)
+
+  const byDay = new Map()
+  for (const entry of entries) {
+    assert.match(entry.eventId, /^(OE|PP)\d+$/, `${entry.id} does not name a real EDU event id`)
+    assert.deepEqual(entry.scopes, ['edu'], `${entry.id} is not edu-scoped`)
+    byDay.set(entry.window.date, (byDay.get(entry.window.date) ?? 0) + 1)
+  }
+  assert.deepEqual([...byDay.keys()].sort(), ['2027-03-13', '2027-03-14', '2027-03-15', '2027-03-16'])
+  assert.ok([...byDay.values()].some(count => count > 2), 'expected one day with several sessions')
+  assert.ok([...byDay.values()].some(count => count === 1), 'expected one day with exactly one session')
+  assert.ok(
+    entries.some(e => e.window.to === undefined),
+    'expected a session exercising the absence of a published end time',
+  )
+  for (const entry of entries) {
+    assert.ok(!('name' in entry), `${entry.id} carries a name, which the events feed owns`)
+  }
+})
+
+test('content.mock.json raises the preview-mode warning on every run', () => {
+  const {warnings} = validateDocument(loadContent('content.mock.json'), {assetsDir: IMAGES, mock: true})
+  assert.ok(warnings.some(w => w.includes('preview-mode testing aid')), warnings.join('; '))
 })
 
 test("content.mock.json's shuttle cross-references resolve in both directions", () => {
