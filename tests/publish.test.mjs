@@ -368,6 +368,279 @@ test('a draft with no closures section still publishes, as an empty entries arra
   assert.deepEqual(document.closures, {entries: []})
 })
 
+// --- shuttles -------------------------------------------------------------
+// Same hazard as the POI and closure sections: publish.mjs rebuilds the payload from a
+// field allowlist, so these are the tests that catch `shuttles` being silently dropped at
+// publish time — and the ones that pin its updatedAt as authored, never stamped.
+
+function route(overrides = {}) {
+  return {
+    id: 'downtown-loop',
+    name: 'Downtown Loop',
+    year: 2027,
+    scopes: ['sxsw'],
+    path: [
+      [30.2636, -97.7391],
+      [30.2615, -97.7384],
+      [30.2588, -97.7375],
+    ],
+    stopIds: ['convention-center', 'rainey-street'],
+    color: '#2E9E5B',
+    windows: [{date: '2027-03-16', from: '07:00', to: '23:00'}],
+    updatedAt: '2027-03-12T09:41:00-05:00',
+    description: null,
+    order: 0,
+    ...overrides,
+  }
+}
+
+function stop(overrides = {}) {
+  return {
+    id: 'convention-center',
+    name: 'Convention Center',
+    year: 2027,
+    scopes: ['sxsw'],
+    latitude: 30.2636,
+    longitude: -97.7391,
+    routeIds: ['downtown-loop'],
+    updatedAt: '2027-03-12T09:41:00-05:00',
+    description: null,
+    order: 0,
+    ...overrides,
+  }
+}
+
+function draftWithShuttles(routes, stops) {
+  return {
+    banners: {clubhouse: [], loggedOut: [], common: []},
+    sponsors: {masterSponsors: [], majorSponsors: []},
+    shuttles: {routes, stops},
+  }
+}
+
+test('the shuttles section survives publish instead of being dropped by the allowlist', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const {document} = publish({draft: draftWithShuttles([route()], [stop()]), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.equal(document.shuttles.routes.length, 1)
+  assert.equal(document.shuttles.routes[0].id, 'downtown-loop')
+  assert.equal(document.shuttles.stops.length, 1)
+  assert.equal(document.shuttles.stops[0].id, 'convention-center')
+})
+
+test('every route field survives publish, path, stopIds, color and windows included', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const entry = route({description: 'Every 15 minutes', scopes: ['sxsw', 'edu']})
+  const {document} = publish({draft: draftWithShuttles([entry], [stop()]), assetsDir, previous: null, outDir: makeOutDir()})
+  const published = document.shuttles.routes[0]
+  for (const field of ['name', 'year', 'scopes', 'path', 'stopIds', 'color', 'windows', 'description', 'order']) {
+    assert.deepEqual(published[field], entry[field], `${field} did not survive publish`)
+  }
+})
+
+test('every stop field survives publish, coordinates and routeIds included', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const entry = stop({description: 'Hall 4 entrance', scopes: ['sxsw', 'edu']})
+  const {document} = publish({draft: draftWithShuttles([route()], [entry]), assetsDir, previous: null, outDir: makeOutDir()})
+  const published = document.shuttles.stops[0]
+  for (const field of ['name', 'year', 'scopes', 'latitude', 'longitude', 'routeIds', 'description', 'order']) {
+    assert.deepEqual(published[field], entry[field], `${field} did not survive publish`)
+  }
+})
+
+test('a route and a stop updatedAt are authored content and are never overwritten by the publish stamp', () => {
+  // stampUpdatedAt exists for image cache-busting (content-image.ts). Shuttles carry no
+  // image, so the field is the editor's own, exactly as a closure's is.
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const {document} = publish({
+    draft: draftWithShuttles([route()], [stop()]),
+    assetsDir,
+    previous: null,
+    outDir: makeOutDir(),
+    now: '2026-01-01T00:00:00.000Z',
+  })
+  assert.equal(document.shuttles.routes[0].updatedAt, '2027-03-12T09:41:00-05:00')
+  assert.equal(document.shuttles.stops[0].updatedAt, '2027-03-12T09:41:00-05:00')
+})
+
+test('an edited route updatedAt is a change, so the revision moves', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const outDir = makeOutDir()
+  const first = publish({draft: draftWithShuttles([route()], [stop()]), assetsDir, previous: null, outDir, now: '2026-01-01T00:00:00.000Z'})
+  const second = publish({
+    draft: draftWithShuttles([route({updatedAt: '2027-03-13T16:05:00-05:00'})], [stop()]),
+    assetsDir,
+    previous: first.document,
+    outDir,
+    now: '2026-02-01T00:00:00.000Z',
+  })
+  assert.equal(second.unchanged, false)
+  assert.equal(second.document.revision, 2)
+})
+
+test('an unchanged shuttles draft is a no-op (idempotence)', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const outDir = makeOutDir()
+  const first = publish({draft: draftWithShuttles([route()], [stop()]), assetsDir, previous: null, outDir, now: '2026-01-01T00:00:00.000Z'})
+  const second = publish({draft: draftWithShuttles([route()], [stop()]), assetsDir, previous: first.document, outDir, now: '2026-02-01T00:00:00.000Z'})
+  assert.equal(second.unchanged, true)
+})
+
+test('routes and stops are each sorted by (order, id) in the published document', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const routes = [route({id: 'r-b', order: 1}), route({id: 'r-z', order: 0}), route({id: 'r-a', order: 0})]
+  const stops = [stop({id: 's-b', order: 1}), stop({id: 's-z', order: 0}), stop({id: 's-a', order: 0})]
+  const {document} = publish({draft: draftWithShuttles(routes, stops), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.deepEqual(document.shuttles.routes.map(r => r.id), ['r-a', 'r-z', 'r-b'])
+  assert.deepEqual(document.shuttles.stops.map(s => s.id), ['s-a', 's-z', 's-b'])
+})
+
+test('a route with no order is published as order 0 rather than undefined', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const entry = route()
+  delete entry.order
+  const {document} = publish({draft: draftWithShuttles([entry], [stop()]), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.equal(document.shuttles.routes[0].order, 0)
+})
+
+test('a draft with no shuttles section still publishes, as two empty lists', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const draft = {banners: {clubhouse: [], loggedOut: [], common: [banner()]}, sponsors: {masterSponsors: [], majorSponsors: []}}
+  const {document} = publish({draft, assetsDir, previous: null, outDir: makeOutDir()})
+  assert.deepEqual(document.shuttles, {routes: [], stops: []})
+})
+
+// --- event links ----------------------------------------------------------
+
+function eventLink(overrides = {}) {
+  return {
+    id: 'goodreads-ms65367',
+    eventId: 'MS65367',
+    kind: 'goodreads',
+    label: 'View on Goodreads',
+    url: 'https://www.goodreads.com/book/show/0000000-a-title',
+    year: 2027,
+    scopes: ['sxsw'],
+    updatedAt: '2027-03-12T09:41:00-05:00',
+    order: 0,
+    ...overrides,
+  }
+}
+
+function draftWithLinks(entries) {
+  return {
+    banners: {clubhouse: [], loggedOut: [], common: []},
+    sponsors: {masterSponsors: [], majorSponsors: []},
+    links: {entries},
+  }
+}
+
+test('the links section survives publish instead of being dropped by the allowlist', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const {document} = publish({draft: draftWithLinks([eventLink()]), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.equal(document.links.entries.length, 1)
+  assert.equal(document.links.entries[0].id, 'goodreads-ms65367')
+})
+
+test('every link field survives publish, the event id included', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const entry = eventLink({scopes: ['sxsw', 'edu']})
+  const {document} = publish({draft: draftWithLinks([entry]), assetsDir, previous: null, outDir: makeOutDir()})
+  const published = document.links.entries[0]
+  for (const field of ['eventId', 'kind', 'label', 'url', 'year', 'scopes', 'order']) {
+    assert.deepEqual(published[field], entry[field], `${field} did not survive publish`)
+  }
+})
+
+test('a link updatedAt is authored content and is never overwritten by the publish stamp', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const {document} = publish({draft: draftWithLinks([eventLink()]), assetsDir, previous: null, outDir: makeOutDir(), now: '2026-01-01T00:00:00.000Z'})
+  assert.equal(document.links.entries[0].updatedAt, '2027-03-12T09:41:00-05:00')
+})
+
+test('an unchanged links draft is a no-op, and an edited one moves the revision', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const outDir = makeOutDir()
+  const first = publish({draft: draftWithLinks([eventLink()]), assetsDir, previous: null, outDir, now: '2026-01-01T00:00:00.000Z'})
+  const again = publish({draft: draftWithLinks([eventLink()]), assetsDir, previous: first.document, outDir, now: '2026-02-01T00:00:00.000Z'})
+  assert.equal(again.unchanged, true)
+
+  const edited = publish({
+    draft: draftWithLinks([eventLink({label: 'Find it on Goodreads'})]),
+    assetsDir,
+    previous: first.document,
+    outDir,
+    now: '2026-03-01T00:00:00.000Z',
+  })
+  assert.equal(edited.unchanged, false)
+  assert.equal(edited.document.revision, 2)
+})
+
+test('link entries are sorted by (order, id) in the published document', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const entries = [eventLink({id: 'l-b', order: 1}), eventLink({id: 'l-z', order: 0}), eventLink({id: 'l-a', order: 0})]
+  const {document} = publish({draft: draftWithLinks(entries), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.deepEqual(document.links.entries.map(e => e.id), ['l-a', 'l-z', 'l-b'])
+})
+
+test('a link with no order is published as order 0 rather than undefined', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const entry = eventLink()
+  delete entry.order
+  const {document} = publish({draft: draftWithLinks([entry]), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.equal(document.links.entries[0].order, 0)
+})
+
+test('a draft with no links section still publishes, as an empty entries array', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const draft = {banners: {clubhouse: [], loggedOut: [], common: [banner()]}, sponsors: {masterSponsors: [], majorSponsors: []}}
+  const {document} = publish({draft, assetsDir, previous: null, outDir: makeOutDir()})
+  assert.deepEqual(document.links, {entries: []})
+})
+
+// --- adding an empty section publishes nothing -------------------------------
+// This is why gh-pages' content.json is still revision 7 with only `banners` and
+// `sponsors`: the comparison normalises an absent section to an empty one, so a draft that
+// adds `pois`, `closures`, `shuttles` or `links` as empty is byte-identical to a previous
+// document that has no such key. It is correct behaviour, not a failed publish — and the
+// reason a consumer must tolerate a section being *absent* rather than assume an empty one.
+
+test('adding an empty section to a draft publishes nothing against a previous document without it', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const outDir = makeOutDir()
+  const bare = {banners: {clubhouse: [], loggedOut: [], common: [banner()]}, sponsors: {masterSponsors: [], majorSponsors: []}}
+  const first = publish({draft: bare, assetsDir, previous: null, outDir, now: '2026-01-01T00:00:00.000Z'})
+
+  // A previous document from before these sections existed: banners and sponsors only.
+  const previous = {revision: 7, updatedAt: '2026-12-03T18:30:18.789Z', banners: first.document.banners, sponsors: first.document.sponsors}
+
+  const withEmptySections = {
+    ...bare,
+    pois: {entries: []},
+    closures: {entries: []},
+    shuttles: {routes: [], stops: []},
+    links: {entries: []},
+  }
+  const second = publish({draft: withEmptySections, assetsDir, previous, outDir, now: '2026-12-30T00:00:00.000Z'})
+  assert.equal(second.unchanged, true)
+  assert.equal(second.document.revision, 7, 'the live revision stands — nothing was republished')
+})
+
+test('adding a non-empty section does publish', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const outDir = makeOutDir()
+  const bare = {banners: {clubhouse: [], loggedOut: [], common: [banner()]}, sponsors: {masterSponsors: [], majorSponsors: []}}
+  const first = publish({draft: bare, assetsDir, previous: null, outDir, now: '2026-01-01T00:00:00.000Z'})
+  const second = publish({
+    draft: {...bare, links: {entries: [eventLink()]}},
+    assetsDir,
+    previous: first.document,
+    outDir,
+    now: '2026-02-01T00:00:00.000Z',
+  })
+  assert.equal(second.unchanged, false)
+  assert.equal(second.document.revision, 2)
+})
+
 test('revision increments on an actual change', () => {
   const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
   const outDir = makeOutDir()

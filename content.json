@@ -149,5 +149,12 @@
   },
   "closures": {
     "entries": []
+  },
+  "shuttles": {
+    "routes": [],
+    "stops": []
+  },
+  "links": {
+    "entries": []
   }
 }

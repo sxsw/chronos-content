@@ -106,9 +106,72 @@ function closureRow(closure) {
   </div>`
 }
 
+/**
+ * One shuttle route row. The path is summarised the same way a closure's is — point count and
+ * endpoints, `latitude, longitude` — and the stops it calls at are listed by id, so a broken
+ * cross-reference is visible here as well as being a validation error.
+ */
+function shuttleRouteRow(route) {
+  const path = Array.isArray(route.path) ? route.path : []
+  const point = p => (Array.isArray(p) && p.length === 2 ? `${p[0]}, ${p[1]}` : '—')
+  const pathText = path.length === 0 ? 'no path' : `${path.length} point(s): ${point(path[0])} → ${point(path[path.length - 1])}`
+  const stops = Array.isArray(route.stopIds) ? route.stopIds : []
+  const windows = Array.isArray(route.windows) ? route.windows : []
+  const windowText =
+    windows.length === 0
+      ? 'no published service hours'
+      : windows
+          .map(w => {
+            if (w === null || typeof w !== 'object') return '—'
+            const overnight = typeof w.from === 'string' && typeof w.to === 'string' && w.to <= w.from
+            return `${escapeHtml(String(w.date))} ${escapeHtml(String(w.from))}–${escapeHtml(String(w.to))}${overnight ? ' (next day)' : ''}`
+          })
+          .join(' &middot; ')
+  const swatch =
+    typeof route.color === 'string' ? `<span class="swatch" style="background-color: ${escapeHtml(route.color)}"></span>` : ''
+  return `<div class="poi">
+    <div>${swatch}<strong>${escapeHtml(route.name)}</strong> <span class="poi-meta">${escapeHtml(route.id)}</span></div>
+    <div class="poi-meta">${escapeHtml(pathText)} &middot; ${escapeHtml(String(route.year))} &middot; ${escapeHtml(
+      Array.isArray(route.scopes) ? route.scopes.join('/') : '—',
+    )}</div>
+    <div class="poi-meta">${stops.length} stop(s): ${escapeHtml(stops.join(', ')) || '—'}</div>
+    <div class="poi-meta">${windowText}</div>
+    <div class="poi-meta">updated ${escapeHtml(String(route.updatedAt ?? '—'))}</div>
+  </div>`
+}
+
+/** One shuttle stop: a point, like a POI row, plus the routes that call at it. */
+function shuttleStopRow(stop) {
+  const coords = typeof stop.latitude === 'number' && typeof stop.longitude === 'number' ? `${stop.latitude}, ${stop.longitude}` : '—'
+  const routes = Array.isArray(stop.routeIds) ? stop.routeIds : []
+  return `<div class="poi">
+    <div><strong>${escapeHtml(stop.name)}</strong> <span class="poi-meta">${escapeHtml(stop.id)}</span></div>
+    <div class="poi-meta">${escapeHtml(coords)} &middot; ${escapeHtml(String(stop.year))} &middot; ${escapeHtml(
+      Array.isArray(stop.scopes) ? stop.scopes.join('/') : '—',
+    )} &middot; routes: ${escapeHtml(routes.join(', ')) || '—'}</div>
+  </div>`
+}
+
+/**
+ * One event link row. The event id is shown as written, because it is the only thing binding
+ * the row to an event and nothing in this document can check that the event exists.
+ */
+function linkRow(link) {
+  return `<div class="poi">
+    <div><strong>${escapeHtml(link.label)}</strong> <span class="poi-meta">${escapeHtml(link.id)}</span></div>
+    <div class="poi-meta">${escapeHtml(String(link.kind))} &middot; event ${escapeHtml(String(link.eventId))} &middot; ${escapeHtml(
+      String(link.year),
+    )} &middot; ${escapeHtml(Array.isArray(link.scopes) ? link.scopes.join('/') : '—')}</div>
+    <div class="poi-meta">${escapeHtml(String(link.url))}</div>
+  </div>`
+}
+
 export function renderPreview(document, warnings = []) {
   const poiEntries = [...(document.pois?.entries ?? [])].sort(byOrderThenId)
   const closureEntries = [...(document.closures?.entries ?? [])].sort(byOrderThenId)
+  const shuttleRoutes = [...(document.shuttles?.routes ?? [])].sort(byOrderThenId)
+  const shuttleStops = [...(document.shuttles?.stops ?? [])].sort(byOrderThenId)
+  const linkEntries = [...(document.links?.entries ?? [])].sort(byOrderThenId)
   const clubhouseBanners = [...document.banners.clubhouse].sort(byOrderThenId)
   const loggedOutBanners = [...document.banners.loggedOut].sort(byOrderThenId)
   const commonBanners = [...document.banners.common].sort(byOrderThenId)
@@ -156,6 +219,7 @@ export function renderPreview(document, warnings = []) {
   .sponsor { padding: 8px 0; border-bottom: 1px solid #eee; }
   .poi { padding: 8px 0; border-bottom: 1px solid #eee; font-size: 13px; }
   .poi-meta { color: #666; font-size: 12px; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; border: 1px solid #ccc; }
   .sponsor.dropped { text-decoration: line-through; opacity: 0.5; }
   .warnings { font-size: 13px; color: #a00; }
   .no-warnings { font-size: 13px; color: #090; }
@@ -165,7 +229,7 @@ export function renderPreview(document, warnings = []) {
 <body>
   <header>
     <h1>Chronos content — revision ${document.revision}</h1>
-    <p>Published ${escapeHtml(document.updatedAt)} &middot; ${totalBanners} banner(s) &middot; ${sponsors.length} sponsor(s) &middot; ${poiEntries.length} POI(s) &middot; ${closureEntries.length} closure(s)</p>
+    <p>Published ${escapeHtml(document.updatedAt)} &middot; ${totalBanners} banner(s) &middot; ${sponsors.length} sponsor(s) &middot; ${poiEntries.length} POI(s) &middot; ${closureEntries.length} closure(s) &middot; ${shuttleRoutes.length} shuttle route(s) &middot; ${shuttleStops.length} stop(s) &middot; ${linkEntries.length} event link(s)</p>
     ${warningsHtml}
   </header>
   <section>
@@ -192,6 +256,16 @@ export function renderPreview(document, warnings = []) {
   <section>
     <h2>Street closures</h2>
     ${closureEntries.length === 0 ? '<p>none</p>' : closureEntries.map(closureRow).join('\n')}
+  </section>
+  <section>
+    <h2>Shuttle routes</h2>
+    ${shuttleRoutes.length === 0 ? '<p>none</p>' : shuttleRoutes.map(shuttleRouteRow).join('\n')}
+    <h3>Stops</h3>
+    ${shuttleStops.length === 0 ? '<p>none</p>' : shuttleStops.map(shuttleStopRow).join('\n')}
+  </section>
+  <section>
+    <h2>Event links</h2>
+    ${linkEntries.length === 0 ? '<p>none</p>' : linkEntries.map(linkRow).join('\n')}
   </section>
 </body>
 </html>

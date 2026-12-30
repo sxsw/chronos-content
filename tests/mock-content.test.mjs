@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {MOCK_ID_PREFIX, POI_CATEGORIES, SEED_ID_PREFIX, validateDocument} from '../scripts/lib/rules.mjs'
+import {LINK_KINDS, MOCK_ID_PREFIX, POI_CATEGORIES, SEED_ID_PREFIX, validateDocument} from '../scripts/lib/rules.mjs'
 import {DOCUMENTS, runAll} from '../scripts/validate.mjs'
 
 const TESTS_DIR = dirname(fileURLToPath(import.meta.url))
@@ -19,6 +19,17 @@ const IMAGES = join(REPO_ROOT, 'images-staging')
 
 function loadContent(name) {
   return JSON.parse(readFileSync(join(REPO_ROOT, name), 'utf8'))
+}
+
+/** Every row the `mock-` prefix rule covers: banners and sponsors are deliberately exempt. */
+function mockRows(content) {
+  return [
+    ...content.pois.entries,
+    ...content.closures.entries,
+    ...content.shuttles.routes,
+    ...content.shuttles.stops,
+    ...content.links.entries,
+  ]
 }
 
 function poi(overrides = {}) {
@@ -58,12 +69,61 @@ function closure(overrides = {}) {
   }
 }
 
-function docWith({pois = [], closures = [], banners, sponsors} = {}) {
+function route(overrides = {}) {
+  return {
+    id: 'downtown-loop',
+    name: 'Downtown Loop',
+    year: 2027,
+    scopes: ['sxsw'],
+    path: [
+      [30.2636, -97.7391],
+      [30.2588, -97.7375],
+    ],
+    stopIds: ['convention-center', 'rainey-street'],
+    updatedAt: '2027-03-12T09:41:00-05:00',
+    order: 0,
+    ...overrides,
+  }
+}
+
+function stop(overrides = {}) {
+  return {
+    id: 'convention-center',
+    name: 'Convention Center',
+    year: 2027,
+    scopes: ['sxsw'],
+    latitude: 30.2636,
+    longitude: -97.7391,
+    routeIds: ['downtown-loop'],
+    updatedAt: '2027-03-12T09:41:00-05:00',
+    order: 0,
+    ...overrides,
+  }
+}
+
+function eventLink(overrides = {}) {
+  return {
+    id: 'goodreads-ms65367',
+    eventId: 'MS65367',
+    kind: 'goodreads',
+    label: 'View on Goodreads',
+    url: 'https://www.goodreads.com/book/show/0000000-a-title',
+    year: 2027,
+    scopes: ['sxsw'],
+    updatedAt: '2027-03-12T09:41:00-05:00',
+    order: 0,
+    ...overrides,
+  }
+}
+
+function docWith({pois = [], closures = [], shuttles, links = [], banners, sponsors} = {}) {
   return {
     banners: banners ?? {clubhouse: [], loggedOut: [], common: []},
     sponsors: sponsors ?? {masterSponsors: [], majorSponsors: []},
     pois: {entries: pois},
     closures: {entries: closures},
+    shuttles: shuttles ?? {routes: [], stops: []},
+    links: {entries: links},
   }
 }
 
@@ -88,6 +148,35 @@ test('a mock- closure id is an error in content.json', () => {
     errors.some(e => e.includes(MOCK_ID_PREFIX) && e.includes('content.mock.json only')),
     errors.join('; '),
   )
+})
+
+test('a mock- shuttle or link id is an error in content.json', () => {
+  for (const doc of [
+    docWith({shuttles: {routes: [route({id: `${MOCK_ID_PREFIX}loop`, stopIds: [`${MOCK_ID_PREFIX}stop-a`, `${MOCK_ID_PREFIX}stop-b`]})], stops: [
+      stop({id: `${MOCK_ID_PREFIX}stop-a`, routeIds: [`${MOCK_ID_PREFIX}loop`]}),
+      stop({id: `${MOCK_ID_PREFIX}stop-b`, routeIds: [`${MOCK_ID_PREFIX}loop`], order: 1}),
+    ]}}),
+    docWith({links: [eventLink({id: `${MOCK_ID_PREFIX}goodreads`})]}),
+  ]) {
+    const errors = errorsFor(doc, false)
+    assert.ok(
+      errors.some(e => e.includes(MOCK_ID_PREFIX) && e.includes('content.mock.json only')),
+      errors.join('; '),
+    )
+  }
+})
+
+test('a shuttle or link id without the mock- prefix is an error in content.mock.json', () => {
+  for (const doc of [
+    docWith({shuttles: {routes: [route()], stops: [stop(), stop({id: 'rainey-street', order: 1})]}}),
+    docWith({links: [eventLink()]}),
+  ]) {
+    const errors = errorsFor(doc, true)
+    assert.ok(
+      errors.some(e => e.includes(`must start with "${MOCK_ID_PREFIX}"`)),
+      errors.join('; '),
+    )
+  }
 })
 
 test('a POI id without the mock- prefix is an error in content.mock.json', () => {
@@ -170,18 +259,26 @@ test('the committed content.json validates clean under content.json rules', () =
   assert.deepEqual(errors, [])
 })
 
-test('the committed content.json ships closures.entries empty, by design, not absent', () => {
-  // Introduced exactly as `pois` was: present and empty, which proves the contract is
-  // wired through validate/publish while carrying no invented geometry.
+test('the committed content.json declares every map and link section, empty', () => {
+  // The declaration is for the *reader of the draft*: it says the section exists and is
+  // validated here, while carrying no invented data. It is not a claim about the published
+  // document — publish normalises an absent section to an empty one, so these declarations
+  // publish nothing at all (see publish.test.mjs, "adding an empty section ... publishes
+  // nothing"), which is why the live content.json still has only banners and sponsors.
   const content = loadContent('content.json')
-  assert.ok('closures' in content, 'closures must be present, not absent')
+  assert.deepEqual(content.pois, {entries: []})
   assert.deepEqual(content.closures, {entries: []})
+  assert.deepEqual(content.shuttles, {routes: [], stops: []})
+  assert.deepEqual(content.links, {entries: []})
 })
 
-test('the committed content.json carries no POI or closure entries at all', () => {
+test('the committed content.json carries no POI, closure, shuttle or link rows at all', () => {
   const content = loadContent('content.json')
   assert.deepEqual(content.pois.entries, [])
   assert.deepEqual(content.closures.entries, [])
+  assert.deepEqual(content.shuttles.routes, [])
+  assert.deepEqual(content.shuttles.stops, [])
+  assert.deepEqual(content.links.entries, [])
 })
 
 // --- content.mock.json is valid and complete --------------------------------
@@ -205,11 +302,56 @@ test('content.mock.json has no always-empty-layer warning', () => {
   assert.ok(!warnings.some(w => w.includes('always-empty layer')), warnings.join('; '))
 })
 
-test('every POI and closure id in content.mock.json carries the mock- prefix', () => {
+test('every invented id in content.mock.json carries the mock- prefix', () => {
   const content = loadContent('content.mock.json')
-  for (const entry of [...content.pois.entries, ...content.closures.entries]) {
+  for (const entry of mockRows(content)) {
     assert.ok(entry.id.startsWith(MOCK_ID_PREFIX), `${entry.id} is missing the ${MOCK_ID_PREFIX} prefix`)
   }
+})
+
+test('content.mock.json covers every link kind — the tripwire for a new kind nobody mocked', () => {
+  // Same reasoning as the POI category tripwire: a kind the app can render but nobody can QA
+  // is a discovery on a device rather than a failing build.
+  const covered = new Set(loadContent('content.mock.json').links.entries.map(entry => entry.kind))
+  const missing = LINK_KINDS.filter(kind => !covered.has(kind))
+  assert.deepEqual(missing, [], `content.mock.json has no link entry of kind: ${missing.join(', ')}`)
+})
+
+test("content.mock.json's shuttle cross-references resolve in both directions", () => {
+  // The validator already enforces this; asserting it on the committed file is what makes a
+  // hand-edit to one list and not the other a failing test rather than a silent asymmetry.
+  const {routes, stops} = loadContent('content.mock.json').shuttles
+  const stopIds = new Set(stops.map(s => s.id))
+  const routeIds = new Set(routes.map(r => r.id))
+  for (const route of routes) {
+    for (const stopId of route.stopIds) {
+      assert.ok(stopIds.has(stopId), `${route.id} names stop ${stopId}, which does not exist`)
+      assert.ok(stops.find(s => s.id === stopId).routeIds.includes(route.id), `${stopId} does not name ${route.id} back`)
+    }
+  }
+  for (const stop of stops) {
+    for (const routeId of stop.routeIds) {
+      assert.ok(routeIds.has(routeId), `${stop.id} names route ${routeId}, which does not exist`)
+    }
+  }
+})
+
+test('content.mock.json exercises the shuttle and link cases the app has to handle', () => {
+  const content = loadContent('content.mock.json')
+  const {routes, stops} = content.shuttles
+  assert.ok(routes.length >= 2, 'expected at least two routes')
+  assert.ok(routes.some(r => typeof r.color === 'string'), 'expected a route with a colour')
+  assert.ok(routes.some(r => r.color === undefined && r.windows === undefined), 'expected a route exercising the absence of both optionals')
+  assert.ok(
+    routes.some(r => Array.isArray(r.windows) && r.windows.some(w => w.to <= w.from)),
+    'expected a route with an overnight service window',
+  )
+  assert.ok(stops.some(s => s.routeIds.length > 1), 'expected a stop served by more than one route')
+
+  const links = content.links.entries
+  assert.ok(links.some(l => l.scopes.length === 2), 'expected a link scoped to both festivals')
+  const sponsorEvents = links.filter(l => l.kind === 'sponsor').map(l => l.eventId)
+  assert.ok(new Set(sponsorEvents).size < sponsorEvents.length, 'expected one event carrying two sponsor buttons')
 })
 
 test('content.mock.json would be rejected outright if it were published as content.json', () => {
@@ -265,7 +407,7 @@ test('a validation run reports findings per file, named, and both files pass', (
 
 test('every entry in content.mock.json is for the 2027 festival', () => {
   const content = loadContent('content.mock.json')
-  for (const entry of [...content.pois.entries, ...content.closures.entries]) {
+  for (const entry of mockRows(content)) {
     assert.equal(entry.year, 2027, `${entry.id} is not a 2027 entry`)
   }
 })

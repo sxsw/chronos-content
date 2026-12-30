@@ -174,6 +174,118 @@ test('renders a POI row with its categories, coordinates and window', () => {
   assert.match(html, /2027-03-16T18:00:00-05:00/)
 })
 
+test('a document with no shuttles or links section still renders', () => {
+  const html = renderPreview(document, [])
+  assert.match(html, /Shuttle routes/)
+  assert.match(html, /Event links/)
+})
+
+test('renders a shuttle route with its path summary, stops and service hours', () => {
+  const html = renderPreview(
+    {
+      ...document,
+      shuttles: {
+        routes: [
+          {
+            id: 'downtown-loop',
+            name: 'Downtown Loop',
+            year: 2027,
+            scopes: ['sxsw'],
+            path: [
+              [30.2636, -97.7391],
+              [30.2615, -97.7384],
+              [30.2588, -97.7375],
+            ],
+            stopIds: ['convention-center', 'rainey-street'],
+            color: '#2E9E5B',
+            windows: [{date: '2027-03-18', from: '18:00', to: '02:00'}],
+            updatedAt: '2027-03-12T09:41:00-05:00',
+            description: null,
+            order: 0,
+          },
+        ],
+        stops: [
+          {
+            id: 'convention-center',
+            name: 'Convention Center',
+            year: 2027,
+            scopes: ['sxsw', 'edu'],
+            latitude: 30.2636,
+            longitude: -97.7391,
+            routeIds: ['downtown-loop'],
+            updatedAt: '2027-03-12T09:41:00-05:00',
+            description: null,
+            order: 0,
+          },
+        ],
+      },
+    },
+    [],
+  )
+  assert.match(html, /Downtown Loop/)
+  assert.match(html, /3 point\(s\): 30\.2636, -97\.7391 → 30\.2588, -97\.7375/)
+  assert.match(html, /2 stop\(s\): convention-center, rainey-street/)
+  assert.match(html, /2027-03-18 18:00–02:00 \(next day\)/)
+  assert.match(html, /#2E9E5B/)
+  assert.match(html, /Convention Center/)
+  assert.match(html, /30\.2636, -97\.7391/)
+})
+
+test('a route with no windows renders as "no published service hours"', () => {
+  const html = renderPreview(
+    {
+      ...document,
+      shuttles: {
+        routes: [
+          {
+            id: 'airport-express',
+            name: 'Airport Express',
+            year: 2027,
+            scopes: ['sxsw'],
+            path: [
+              [30.2636, -97.7391],
+              [30.1975, -97.6664],
+            ],
+            stopIds: ['convention-center', 'airport-terminal'],
+            updatedAt: '2027-03-12T09:41:00-05:00',
+            order: 0,
+          },
+        ],
+        stops: [],
+      },
+    },
+    [],
+  )
+  assert.match(html, /no published service hours/)
+})
+
+test('renders an event link with its kind, event id and URL', () => {
+  const html = renderPreview(
+    {
+      ...document,
+      links: {
+        entries: [
+          {
+            id: 'goodreads-ms65367',
+            eventId: 'MS65367',
+            kind: 'goodreads',
+            label: 'View on Goodreads',
+            url: 'https://www.goodreads.com/book/show/0000000-a-title',
+            year: 2027,
+            scopes: ['sxsw'],
+            updatedAt: '2027-03-12T09:41:00-05:00',
+            order: 0,
+          },
+        ],
+      },
+    },
+    [],
+  )
+  assert.match(html, /View on Goodreads/)
+  assert.match(html, /goodreads &middot; event MS65367/)
+  assert.match(html, /https:\/\/www\.goodreads\.com\/book\/show\/0000000-a-title/)
+})
+
 test('an always-on POI renders as "always on"', () => {
   const html = renderPreview(
     {
