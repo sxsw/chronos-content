@@ -83,6 +83,74 @@ Every row looks like this:
 
 A category with no rows for the current year — including every category at once, which is the live state of `content.json` right now — is a layer the app can only ever draw empty, so the validator warns about it. That's expected and non-fatal before SXSW delivers the real spreadsheet; it isn't a CI failure, because an empty category is the normal state until then. With 13 categories, this is collapsed into **one** warning listing every empty category, not one warning per category, so it stays readable instead of drowning out the other warnings in a wall of near-identical lines.
 
+### How SXSW fills the spreadsheet
+
+The rows above are what the app reads. Nobody should be typing them by hand — the two mistakes that invites, a swapped latitude/longitude pair and a mistyped category key, are the two the validator can only catch *after* they have been typed. So the sheet is the input and the JSON is generated from it:
+
+1. Open **[`templates/pois-template.csv`](templates/pois-template.csv)** in Excel or Google Sheets. It is the header row and nothing else.
+2. Fill one row per place. **[`templates/pois-example-filled.csv`](templates/pois-example-filled.csv)** is the same sheet filled in, with at least one row for every layer the app draws — copy its shape, not its contents (its coordinates are illustrative, not real locations).
+3. Export as CSV and import it:
+
+```bash
+node scripts/import-pois.mjs path/to/filled.csv                      # dry run: prints what it would write
+node scripts/import-pois.mjs path/to/filled.csv --write              # update content.json
+node scripts/import-pois.mjs path/to/filled.csv --replace-year 2027  # swap one year's rows, leave the others
+```
+
+**A dry run is the default and `--write` is opt-in**, because `publish.yml` runs on every push to `main`: a bad write is live within a minute and there is no other confirmation step between here and the map.
+
+The importer validates as it goes and prints **every** finding before stopping, naming the spreadsheet row — "row 7" is the seventh line of the file as the spreadsheet shows it, not an array index — so a sheet with four bad cells takes one pass to fix, not four.
+
+#### The columns
+
+| column | required | notes |
+| --- | --- | --- |
+| `id` | — | Leave it blank and one is derived from the name, then **paste it back into the sheet**. A derived id changes when the name changes, and the app keys on `id` to recognise the same place between publishes, so a renamed place would arrive as a new pin. |
+| `name` | yes | What the attendee reads. Change it freely. |
+| `type` | yes | One or more category keys from the table above, **separated by a semicolon**: `first_aid;ems`. |
+| `year` | yes | Four digits. Layers reset annually. |
+| `scopes` | yes | `sxsw`, `edu`, or `sxsw;edu`. **No default** — every row says which festival(s) it serves. |
+| `latitude` / `longitude` | yes | Plain decimals: `30.2641` and `-97.7392`. Minus sign on longitude only. |
+| `active_from` / `active_to` | — | Blank means always on, which is what most rows want. |
+| `description` | — | One optional line for the callout. |
+| `order` | — | Sorts within a category, lowest first. Defaults to `0`. |
+| `icon` | — | Normally blank, so the app uses its own icon for the category. |
+
+**Semicolons, not commas, for multi-value cells.** A comma inside a CSV cell has to be quoted, and a hand-made export is exactly where that quoting goes wrong: `ems;first_aid` survives a careless export and `"ems,first_aid"` does not.
+
+**Timestamps take two forms and no others.** Either a full ISO timestamp with its offset (`2027-03-15T18:00:00-05:00`), or the plain local form a spreadsheet produces (`2027-03-15 18:00`), which gets Austin's offset attached for that date. A format like `3/15/2027 6:00 PM` is **refused by name rather than parsed**, because it reads differently depending on the machine running the import — month/day order and local zone both change the answer, so the same sheet would produce different times in Austin and in Europe.
+
+The offset is computed per row, not hardcoded, and 2027 is exactly why: daylight saving begins on **March 14, 2027** and the festival starts on the **15th**. A hardcoded `-06:00` would put every festival timestamp an hour out, and a hardcoded `-05:00` would break the moment a row is dated before the 14th.
+
+#### What the importer refuses outright
+
+- Any `id` starting with **`sample-`** — already a hard validation error, reserved so seed data cannot return by copy-paste.
+- Any `id` starting with **`example-`** — the worked example's own prefix. Importing the teaching file without deleting its rows would otherwise publish a plausible-looking "First Aid Station" at coordinates nobody staffs. Pass `--allow-example-ids` only when deliberately exercising the importer.
+
+### `street_closure` cannot be delivered by this spreadsheet — the design draws a line, not a pin
+
+**This is checked against the designs, not inferred.** The closure screens live on the **Mockups (iOS)** page, not Ready for Dev, which is why they are easy to miss: `4867:135292` ("Essentials Tab + Single Street Closure") and `4867:140943` (one closure selected).
+
+What they draw is a **magenta polyline running along the street centreline** across several blocks, with a single barricade pin sitting on the line as the tap target. The single-closure vector (`4867:140947`) is **bent** — it follows the street rather than running straight between two endpoints. Three closures are three independently selectable strokes. It is not a pin, and not a shaded polygon.
+
+So a flat `latitude`/`longitude` pair is **insufficient for this one category**. A closure needs:
+
+| what | why the current contract can't carry it |
+| --- | --- |
+| **An ordered path of coordinates** (`[[lat, lng], …]` or an encoded polyline), one path per closure | A single point cannot describe a bent line across several blocks. Two endpoints cannot either — the drawn path bends. |
+| **Per-day time windows**, one row per day | `activeFrom`/`activeTo` is a *single* interval. The detail sheet shows "6:00 AM – 11:00 AM" repeated for Tue 3/16, Wed 3/17 and Thu 3/18, and reserves up to eight such rows. One interval cannot express a daily recurrence, and splitting one closure into three records breaks the "one record = one selectable stroke" the design relies on. |
+| **A human-readable extent string** — "Congress Ave from W 10th to E 7th" | Written text, not derived from the geometry: it names cross streets the coordinates don't carry. |
+| **A "last updated" timestamp** | Shown in the detail sheet ("Friday, March 12, 2027 9:41 AM"); nothing in the contract holds it. |
+
+The other categories are unaffected — safety locations are plain point pins, so a point, a category and a name is all they need, and that is exactly what this spreadsheet gives.
+
+**The input format is the open question, and it is not answered yet.** It was raised on SCHED-4711 on 19 October and never resolved: *"Shuttle & street-closure geometry: where does it come from (GIS export, Google My Maps/KML, ops)?"* A path of coordinates is not something anyone should be typing into a spreadsheet cell, so closures almost certainly arrive as a KML or GeoJSON export on a different path from this sheet. Until that is decided there is nothing to validate against, which is why **no closure geometry field is proposed here** — picking a shape before knowing the source would be a guess dressed as a contract.
+
+Two consequences worth stating plainly:
+
+- **`street_closure` stays in `POI_CATEGORIES`** so the barricade pin keeps its icon, and a closure can still be listed with a representative point. But a closure entered this way is **the pin only** — the line will not draw. Don't read an imported closure row as a finished closure layer.
+- **Shuttle routes have the same problem.** `2910:80050` draws a green route polyline with stop pins. If the shuttle feed is ever modelled on this contract, it hits the identical wall. (`shuttle_stop` is deliberately not a category here — see above — so this is a note for whoever builds that feed, not a gap in this one.)
+
 ## Never hand-edit `gh-pages`
 
 The `gh-pages` branch is the **published artifact** — it's generated entirely by the `publish.yml` workflow and nothing else should touch it. If you need to fix something that's live, fix it on `main` and republish; don't edit `gh-pages` directly, your change will be overwritten by the next publish.
