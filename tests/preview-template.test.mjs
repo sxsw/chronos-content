@@ -286,10 +286,11 @@ test('renders an event link with its kind, event id and URL', () => {
   assert.match(html, /https:\/\/www\.goodreads\.com\/book\/show\/0000000-a-title/)
 })
 
-test('a document with no venueCategories or eduEventTimes section still renders', () => {
+test('a document with no venueCategories, eduEventTimes or eventDetailOverlays section still renders', () => {
   const html = renderPreview(document, [])
   assert.match(html, /Venue categories/)
   assert.match(html, /EDU session times/)
+  assert.match(html, /Session Detail overlays/)
 })
 
 test('renders a venue category with its venue id, categories and scopes, and no venue identity', () => {
@@ -346,6 +347,33 @@ test('renders an EDU session time as the day and local times the author wrote', 
   assert.match(html, /event PP1163735/)
   assert.match(html, /2027-03-13 09:30–10:30/)
   assert.match(html, /preview-mode testing aid/)
+})
+
+test('renders a Details overlay with its MOCK · tags and related ids', () => {
+  const html = renderPreview(
+    {
+      ...document,
+      eventDetailOverlays: {
+        entries: [
+          {
+            id: 'mock-detail-overlay-ms65367',
+            eventId: 'MS65367',
+            tags: ['MOCK · Podcast', 'MOCK · Storytelling'],
+            relatedEventIds: ['MS65368', 'MS65370'],
+            year: 2027,
+            scopes: ['sxsw'],
+            updatedAt: '2027-01-02T13:45:00-03:00',
+            order: 0,
+          },
+        ],
+      },
+    },
+    [],
+  )
+  assert.match(html, /event MS65367/)
+  assert.match(html, /MOCK · Podcast/)
+  assert.match(html, /MS65368, MS65370/)
+  assert.match(html, /testing aid, never content/)
 })
 
 test('an EDU session with no end renders as "no published end time"', () => {

@@ -37,6 +37,7 @@ const SHUTTLE_STOP_FIELDS = ['id', 'name', 'year', 'scopes', 'latitude', 'longit
 const LINK_FIELDS = ['id', 'eventId', 'kind', 'label', 'url', 'year', 'scopes', 'updatedAt', 'order']
 const VENUE_CATEGORY_FIELDS = ['id', 'venueId', 'categories', 'year', 'scopes', 'updatedAt', 'description', 'order']
 const EDU_EVENT_TIME_FIELDS = ['id', 'eventId', 'window', 'year', 'scopes', 'updatedAt', 'order']
+const EVENT_DETAIL_OVERLAY_FIELDS = ['id', 'eventId', 'tags', 'relatedEventIds', 'year', 'scopes', 'updatedAt', 'order']
 
 /** `pois` is optional in a draft — a document written before the POI contract still publishes. */
 function draftPoiEntries(draft) {
@@ -76,10 +77,18 @@ function draftEduEventTimeEntries(draft) {
 }
 
 /**
+ * `eventDetailOverlays` is optional too, and in `content.json` it is also always *empty* — the
+ * validator refuses a row there outright, so publish never has one to carry.
+ */
+function draftEventDetailOverlayEntries(draft) {
+  return Array.isArray(draft?.eventDetailOverlays?.entries) ? draft.eventDetailOverlays.entries : []
+}
+
+/**
  * **Authored `updatedAt`, not stamped**, and the rule is one line: `stampUpdatedAt` exists
  * only for the image cache-busting contract `buildImageSource` depends on (content-image.ts),
  * so a section that carries no image is never stamped. `closures`, `shuttles`, `links`,
- * `venueCategories` and `eduEventTimes` all carry none.
+ * `venueCategories`, `eduEventTimes` and `eventDetailOverlays` all carry none.
  *
  * For a closure the field is also content in its own right — the "last updated" line the detail
  * sheet shows the attendee ("Friday, March 12, 2027 9:41 AM"), which only the editor knows — so
@@ -163,6 +172,7 @@ function serialize(doc) {
   const linkEntries = (doc.links?.entries ?? []).map(item => pick(item, LINK_FIELDS))
   const venueCategoryEntries = (doc.venueCategories?.entries ?? []).map(item => pick(item, VENUE_CATEGORY_FIELDS))
   const eduEventTimeEntries = (doc.eduEventTimes?.entries ?? []).map(item => pick(item, EDU_EVENT_TIME_FIELDS))
+  const eventDetailOverlayEntries = (doc.eventDetailOverlays?.entries ?? []).map(item => pick(item, EVENT_DETAIL_OVERLAY_FIELDS))
   return {
     revision: doc.revision,
     updatedAt: doc.updatedAt,
@@ -193,6 +203,9 @@ function serialize(doc) {
     },
     eduEventTimes: {
       entries: [...eduEventTimeEntries].sort(byOrderThenId),
+    },
+    eventDetailOverlays: {
+      entries: [...eventDetailOverlayEntries].sort(byOrderThenId),
     },
   }
 }
@@ -238,6 +251,7 @@ export function publish({
   const rewrittenLinkEntries = draftLinkEntries(draft).map(link => rewriteAuthored(link, LINK_FIELDS))
   const rewrittenVenueCategoryEntries = draftVenueCategoryEntries(draft).map(entry => rewriteAuthored(entry, VENUE_CATEGORY_FIELDS))
   const rewrittenEduEventTimeEntries = draftEduEventTimeEntries(draft).map(entry => rewriteAuthored(entry, EDU_EVENT_TIME_FIELDS))
+  const rewrittenEventDetailOverlayEntries = draftEventDetailOverlayEntries(draft).map(entry => rewriteAuthored(entry, EVENT_DETAIL_OVERLAY_FIELDS))
 
   const previousClubhouseBanners = previous?.banners?.clubhouse ?? []
   const previousLoggedOutBanners = previous?.banners?.loggedOut ?? []
@@ -254,6 +268,7 @@ export function publish({
   const previousLinkEntries = previous?.links?.entries ?? []
   const previousVenueCategoryEntries = previous?.venueCategories?.entries ?? []
   const previousEduEventTimeEntries = previous?.eduEventTimes?.entries ?? []
+  const previousEventDetailOverlayEntries = previous?.eventDetailOverlays?.entries ?? []
 
   const stampedClubhouseBanners = stampUpdatedAt(rewrittenClubhouseBanners, previousClubhouseBanners, BANNER_FIELDS, now)
   const stampedLoggedOutBanners = stampUpdatedAt(rewrittenLoggedOutBanners, previousLoggedOutBanners, BANNER_FIELDS, now)
@@ -269,6 +284,7 @@ export function publish({
   const links = {entries: rewrittenLinkEntries}
   const venueCategories = {entries: rewrittenVenueCategoryEntries}
   const eduEventTimes = {entries: rewrittenEduEventTimeEntries}
+  const eventDetailOverlays = {entries: rewrittenEventDetailOverlayEntries}
 
   const candidate = {
     revision: 0,
@@ -281,6 +297,7 @@ export function publish({
     links,
     venueCategories,
     eduEventTimes,
+    eventDetailOverlays,
   }
   const previousForCompare = {
     revision: 0,
@@ -293,6 +310,7 @@ export function publish({
     links: {entries: previousLinkEntries},
     venueCategories: {entries: previousVenueCategoryEntries},
     eduEventTimes: {entries: previousEduEventTimeEntries},
+    eventDetailOverlays: {entries: previousEventDetailOverlayEntries},
   }
   const unchanged = previous != null && JSON.stringify(withoutRevisionMetadata(candidate)) === JSON.stringify(withoutRevisionMetadata(previousForCompare))
 
@@ -312,6 +330,7 @@ export function publish({
     links,
     venueCategories,
     eduEventTimes,
+    eventDetailOverlays,
   })
 
   return {unchanged: false, document}
