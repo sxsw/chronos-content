@@ -13,7 +13,17 @@ import {join} from 'node:path'
  * adding an empty section never republishes anything, and the live document keeps whatever
  * key set it had when it was last published for a real reason.
  */
-export const TOP_LEVEL_SECTIONS = ['banners', 'sponsors', 'pois', 'closures', 'shuttles', 'links', 'venueCategories', 'eduEventTimes']
+export const TOP_LEVEL_SECTIONS = [
+  'banners',
+  'sponsors',
+  'pois',
+  'closures',
+  'shuttles',
+  'links',
+  'venueCategories',
+  'eduEventTimes',
+  'eventDetailOverlays',
+]
 
 export const ID_PATTERN = /^[a-z0-9-]+$/
 export const HEX_COLOR_PATTERN = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
@@ -1582,6 +1592,165 @@ function validateEduEventTimes(timesField, errors, warnings, mock) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Event Detail overlays (`eventDetailOverlays`)
+// ---------------------------------------------------------------------------
+
+/**
+ * **A testing aid, never content.** Walked on 2027-01-02: SXSW 2027 bodies carry tags on
+ * 0 of 583 sessions and `related_events` on 0 of 583; EDU 2027 bodies carry tags on 429 of
+ * 449 and `related_events` on 0 of 449. The 2026 catalogs have those fields, but they share
+ * no event ids with 2027, and the 2027 web API matches the mobile gap. Session Detail can
+ * draw Tags and Related Events, but QA has nothing to open on SXSW tags or on either
+ * festival's related rail.
+ *
+ * Hence this section: invented tags and related ids overlaid onto real 2027 event ids, so a
+ * non-production build can exercise those Details blocks. It is **not** content. It must
+ * never be consumed by a production build, {@link validateEventDetailOverlays} refuses any
+ * entry in `content.json` outright, and it is **deleted** the moment the 2027 feeds serve
+ * the real fields.
+ */
+const EVENT_DETAIL_OVERLAY_FIELDS = ['id', 'eventId', 'tags', 'relatedEventIds', 'year', 'scopes', 'updatedAt', 'order']
+
+/** Visible tag prefix so a mocked chip cannot be read as a live 2027 tag. */
+export const MOCK_TAG_PREFIX = 'MOCK · '
+
+function validateEventDetailOverlay(item, index, seenIds, seenEventYears, errors, mock) {
+  const label = `eventDetailOverlays.entries[${index}]`
+
+  if (!isPlainObject(item)) {
+    errors.push(`${label}: must be an object`)
+    return
+  }
+
+  for (const key of Object.keys(item)) {
+    if (EVENT_DETAIL_OVERLAY_FIELDS.includes(key)) continue
+    if (EVENT_IDENTITY_FIELDS.includes(key)) {
+      errors.push(
+        `${label}: must not carry "${key}" — the events feed owns a session's identity, and this section only overlays tags and related ids onto an event id.`,
+      )
+      continue
+    }
+    errors.push(`${label}: unknown field "${key}"`)
+  }
+
+  const id = item.id
+  if (typeof id !== 'string' || id.length === 0 || !ID_PATTERN.test(id)) {
+    errors.push(`${label}: id must be a non-empty string matching ${ID_PATTERN}`)
+  } else if (seenIds.has(id)) {
+    errors.push(`${label}: duplicate id "${id}" within eventDetailOverlays.entries`)
+  } else {
+    seenIds.add(id)
+  }
+
+  validateIdPrefix(id, label, mock, errors)
+
+  const named = `${label} (${typeof id === 'string' ? id : '?'})`
+
+  if (typeof item.eventId !== 'string' || item.eventId.length === 0 || !EVENT_ID_PATTERN.test(item.eventId)) {
+    errors.push(
+      `${named}: eventId must be a non-empty Chronos event id matching ${EVENT_ID_PATTERN}, e.g. "MS65367" — it is the API's id, not an id authored here, so it is mixed case`,
+    )
+  }
+
+  validateScopes(item.scopes, named, errors)
+  validateFestivalYear(item.year, named, errors)
+  validateAuthoredUpdatedAt(item.updatedAt, named, errors)
+  validateDefaultedOrder(item.order, named, errors)
+
+  const tags = item.tags
+  if (!Array.isArray(tags)) {
+    errors.push(`${named}: tags must be an array of strings`)
+  } else {
+    tags.forEach((tag, tagIndex) => {
+      if (typeof tag !== 'string' || tag.trim().length === 0) {
+        errors.push(`${named}: tags[${tagIndex}] must be a non-empty string`)
+        return
+      }
+      if (mock && !tag.startsWith(MOCK_TAG_PREFIX)) {
+        errors.push(`${named}: tags[${tagIndex}] must start with "${MOCK_TAG_PREFIX}" so a mocked chip cannot be read as a live tag`)
+      }
+    })
+  }
+
+  const relatedEventIds = item.relatedEventIds
+  if (!Array.isArray(relatedEventIds)) {
+    errors.push(`${named}: relatedEventIds must be an array of Chronos event ids`)
+  } else {
+    const seenRelated = new Set()
+    relatedEventIds.forEach((relatedId, relatedIndex) => {
+      if (typeof relatedId !== 'string' || relatedId.length === 0 || !EVENT_ID_PATTERN.test(relatedId)) {
+        errors.push(`${named}: relatedEventIds[${relatedIndex}] must be a Chronos event id matching ${EVENT_ID_PATTERN}`)
+        return
+      }
+      if (relatedId === item.eventId) {
+        errors.push(`${named}: relatedEventIds[${relatedIndex}] must not name the entry's own event`)
+      }
+      if (seenRelated.has(relatedId)) {
+        errors.push(`${named}: relatedEventIds lists "${relatedId}" twice`)
+      } else {
+        seenRelated.add(relatedId)
+      }
+    })
+  }
+
+  if (Array.isArray(tags) && Array.isArray(relatedEventIds) && tags.length === 0 && relatedEventIds.length === 0) {
+    errors.push(`${named}: must carry at least one tag or related event id — an empty overlay fills nothing`)
+  }
+
+  if (typeof item.eventId === 'string' && Number.isInteger(item.year)) {
+    const key = `${item.eventId}\u0000${item.year}`
+    if (seenEventYears.has(key)) {
+      errors.push(`${named}: event "${item.eventId}" already has a ${item.year} overlay`)
+    } else {
+      seenEventYears.add(key)
+    }
+  }
+}
+
+/**
+ * Validates the optional `eventDetailOverlays` section. Absent is fine. A non-empty one in
+ * `content.json` is a hard error, stronger than the `mock-` prefix fence, for the same reason
+ * `eduEventTimes` is: invented tags and related cards published to `content.json` would be
+ * live on a production Session Detail within a minute of a push to `main`.
+ */
+function validateEventDetailOverlays(overlaysField, errors, warnings, mock) {
+  if (overlaysField === undefined) return
+
+  if (!isPlainObject(overlaysField)) {
+    errors.push('eventDetailOverlays must be an object with an entries array')
+    return
+  }
+  for (const key of Object.keys(overlaysField)) {
+    if (key !== 'entries') errors.push(`eventDetailOverlays has unknown field "${key}"`)
+  }
+  if (!Array.isArray(overlaysField.entries)) {
+    errors.push('eventDetailOverlays.entries must be an array')
+    return
+  }
+
+  const entries = overlaysField.entries
+
+  if (!mock && entries.length > 0) {
+    errors.push(
+      `eventDetailOverlays.entries carries ${entries.length} entr${entries.length === 1 ? 'y' : 'ies'} in content.json — this section is a testing aid and may carry rows in content.mock.json only. Invented tags and related events would otherwise land on a production Session Detail within a minute of a push to main.`,
+    )
+    return
+  }
+
+  const seenIds = new Set()
+  const seenEventYears = new Set()
+  entries.forEach((item, index) => validateEventDetailOverlay(item, index, seenIds, seenEventYears, errors, mock))
+
+  warnOlderYears(entries, 'eventDetailOverlays.entries', warnings)
+
+  if (entries.length > 0) {
+    warnings.push(
+      `eventDetailOverlays: ${entries.length} invented Details overlay(s) — a testing aid for Session Detail tags and related events, never content. No production build may read this section, and it must be deleted once the 2027 feeds serve those fields.`,
+    )
+  }
+}
+
 function validateItem(item, index, kind, fields, assetsDir, seenIds, errors, warnings) {
   const label = `${kind}[${index}]`
 
@@ -1712,6 +1881,7 @@ export function validateDocument(doc, {assetsDir, mock = false}) {
   validateLinks(doc.links, errors, warnings, mock)
   validateVenueCategories(doc.venueCategories, errors, warnings, mock)
   validateEduEventTimes(doc.eduEventTimes, errors, warnings, mock)
+  validateEventDetailOverlays(doc.eventDetailOverlays, errors, warnings, mock)
 
   const bannersField = doc.banners
   const clubhouseBanners = isPlainObject(bannersField) && Array.isArray(bannersField.clubhouse) ? bannersField.clubhouse : null

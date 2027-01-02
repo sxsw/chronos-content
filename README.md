@@ -5,7 +5,7 @@ Drives the banners and sponsors shown in the Chronos mobile app. This is **not**
 ## How to edit the content
 
 1. Open [`content.json`](content.json) on GitHub and click the pencil icon (or go straight to the edit link: `https://github.com/sxsw/chronos-content/edit/main/content.json`).
-2. Edit the JSON. `banners`, `sponsors`, `pois`, `closures`, `shuttles`, `links`, `venueCategories` and `eduEventTimes` each hold arrays; see the existing entries for the shape, and [Map POI layers](#map-poi-layers-pois), [Street closures](#street-closures-closures), [Shuttles](#shuttles-shuttles), [Event links](#event-level-links-links), [Venue categories](#venue-categories-venuecategories) and [EDU session times](#edu-session-times-edueventtimes) for the rest. Do **not** add the document's own `revision` or `updatedAt` — those are stamped automatically when you publish. (Closures, shuttles, links, venue categories and EDU session times carry a **per-entry** `updatedAt` that you write yourself; see those sections.)
+2. Edit the JSON. `banners`, `sponsors`, `pois`, `closures`, `shuttles`, `links`, `venueCategories`, `eduEventTimes` and `eventDetailOverlays` each hold arrays; see the existing entries for the shape, and [Map POI layers](#map-poi-layers-pois), [Street closures](#street-closures-closures), [Shuttles](#shuttles-shuttles), [Event links](#event-level-links-links), [Venue categories](#venue-categories-venuecategories), [EDU session times](#edu-session-times-edueventtimes) and [Session Detail overlays](#session-detail-overlays-eventdetailoverlays) for the rest. Do **not** add the document's own `revision` or `updatedAt` — those are stamped automatically when you publish. (Closures, shuttles, links, venue categories, EDU session times and Details overlays carry a **per-entry** `updatedAt` that you write yourself; see those sections.)
 3. If you're adding a new image, drag it into `images-staging/` first (**Add file → Upload files**), then reference it from `content.json` as `asset:<filename>`, for example `"imageUrl": "asset:my-banner.png"`. You can also use a plain `https://` URL if the image is already hosted elsewhere (e.g. a sponsor's own CDN).
 4. Commit your change to `main`.
 
@@ -28,8 +28,8 @@ This repo publishes **two** documents to `gh-pages`, side by side, with the same
 
 | file | what it holds | who reads it |
 | --- | --- | --- |
-| `content.json` | the real content. `pois`, `closures`, `shuttles`, `links` and `venueCategories` carry **no rows** until SXSW delivers the data, and `eduEventTimes` may **never** carry one | **every** build — `qa` and `production` alike |
-| `content.mock.json` | invented map, shuttle, link, venue-category and EDU-session-time data in the real structure, every id prefixed `mock-` | only a build deliberately pointed at it (never production) |
+| `content.json` | the real content. `pois`, `closures`, `shuttles`, `links` and `venueCategories` carry **no rows** until SXSW delivers the data, and `eduEventTimes` and `eventDetailOverlays` may **never** carry one | **every** build — `qa` and `production` alike |
+| `content.mock.json` | invented map, shuttle, link, venue-category, EDU-session-time and Details-overlay data in the real structure, every id prefixed `mock-` | only a build deliberately pointed at it (never production) |
 
 **Mock data must never go into `content.json`, and this is not a style preference.** Both the `qa` and the `production` GitHub environments in `sxsw/chronos-mobile` set `EXPO_PUBLIC_CONTENT_URL` to the *same* URL — `https://raw.githubusercontent.com/sxsw/chronos-content/gh-pages/content.json` — and `publish.yml` runs on every push to `main`, so anything merged there is live on a production map within about a minute, with no confirmation step anywhere in between. A fake "First Aid Station" at coordinates nobody staffs looks exactly like a real one on a phone, and someone in trouble walks to it. That is a safety defect, not a data-quality nit.
 
@@ -42,12 +42,12 @@ Three prefixes, three different rules. They are enforced by the validator in bot
 | prefix | `content.json` | `content.mock.json` | why |
 | --- | --- | --- | --- |
 | `sample-` | **error** | **error** | reserved, so a seed row cannot return by copy-paste. Seed rows live in `tests/fixtures/`. |
-| `mock-` | **error** | **required** on every POI, closure, shuttle route, shuttle stop, link, venue category and EDU session time | the fence. A mock row cannot be merged into the production document, and a real-looking id cannot hide in the mock one. |
+| `mock-` | **error** | **required** on every POI, closure, shuttle route, shuttle stop, link, venue category, EDU session time and Details overlay | the fence. A mock row cannot be merged into the production document, and a real-looking id cannot hide in the mock one. |
 | `example-` | refused by the importer | refused by the importer | the worked CSV's own prefix (`templates/pois-example-filled.csv`); see [What the importer refuses outright](#what-the-importer-refuses-outright). |
 
 `banners` and `sponsors` are deliberately exempt from the `mock-` rule: `content.mock.json` carries them verbatim from `content.json`, and renaming their ids would make it a different document instead of a faithful copy.
 
-**[`eduEventTimes`](#edu-session-times-edueventtimes) gets a stronger rule than the prefix fence, and it is the only section that does.** Any entry in `content.json` is a hard error whatever its id, because the prefix fence only refuses a *mock-looking* id — it would happily accept `edu-times-pp1163735` — and the thing that section overlays is **dates**, which drive the whole Schedule screen. See that section for the reasoning.
+**[`eduEventTimes`](#edu-session-times-edueventtimes) and [`eventDetailOverlays`](#session-detail-overlays-eventdetailoverlays) get a stronger rule than the prefix fence.** Any entry in `content.json` is a hard error whatever its id, because the prefix fence only refuses a *mock-looking* id — it would happily accept `edu-times-pp1163735` or `detail-overlay-ms65367` — and those sections overlay dates, tags and related events that a production Session Detail or Schedule would otherwise show as real. See those sections for the reasoning.
 
 Both files are validated on every run of `node scripts/validate.mjs`, which reports findings grouped per file, and both are published by `node scripts/publish.mjs` with their own revision counters (`index.html` previews the real one, `index.mock.html` the mock one). Either can publish without the other changing.
 
@@ -62,7 +62,7 @@ Both files are validated on every run of `node scripts/validate.mjs`, which repo
 
 So the live `content.json` has **no `pois` key and no `closures` key at all**, months after both contracts were added to the draft. Nothing is broken. `publish.mjs` compares a candidate document against the previous one ignoring `revision` and `updatedAt`, and **normalises an absent section to an empty one** on both sides of that comparison. A draft that adds a section with nothing in it therefore produces a byte-identical payload, the run reports `nothing to publish`, and the live revision stands. `content.mock.json` published normally in the same workflow run because its sections are not empty.
 
-Two things follow, and they apply to `venueCategories` and `eduEventTimes` exactly as they do to `pois`, `closures`, `shuttles` and `links`:
+Two things follow, and they apply to `venueCategories`, `eduEventTimes` and `eventDetailOverlays` exactly as they do to `pois`, `closures`, `shuttles` and `links`:
 
 - **A consumer reads a missing section as empty.** `document.venueCategories?.entries ?? []`, never `document.venueCategories.entries`. A section appears in the published file the first time it carries a row, not the first time it is declared in the draft.
 - **The empty declaration in the draft is documentation, not data.** It tells the next person editing `content.json` that the section exists and is validated here. It costs nothing and publishes nothing. Leaving it out would be equally correct.
@@ -508,13 +508,63 @@ Every other section is fenced by the [`mock-` prefix rule](#the-three-id-prefixe
 
 The day SXSW EDU turns preview mode off — `/api/web/features` answers `preview_mode: false`, or the events feed starts serving a non-null `date` — this section has no reason to exist and both the rows and the contract should go. Leaving it behind means a build can still be pointed at invented times that now disagree with real ones, which is strictly worse than the gap it was written to cover.
 
+## Session Detail overlays (`eventDetailOverlays`)
+
+`eventDetailOverlays.entries` overlays invented tags and related event ids onto a real 2027 event id, so a non-production build can exercise the Session Detail **Details** tab that the live feeds cannot fill.
+
+> ⚠️ **This is a testing aid. It is not content, no production build may read it, and it is deleted the moment the 2027 feeds serve those fields.** Every mocked tag is prefixed `MOCK · ` so a chip cannot be read as a live 2027 tag. Every run that finds an entry prints a warning saying so.
+
+### Where the gap is, exactly
+
+Walked on 2027-01-02:
+
+- **SXSW 2027 mobile bodies:** tags on **0 of 583**, `related_events` on **0 of 583**. Accessibility flags are present on 36 sessions, so those marks already have real data.
+- **EDU 2027 mobile bodies:** tags on **429 of 449**, `related_events` on **0 of 449**. Accessibility flags are present on 19 sessions.
+- **2026 mobile catalogs** have tags and related events, but they share **0 event ids** with 2027, so a previous-year record cannot fill a current-year session.
+- **The 2027 web API** matches the mobile gap for the same ids.
+
+### An entry
+
+```json
+{
+  "id": "mock-detail-overlay-ms65367",
+  "eventId": "MS65367",
+  "tags": ["MOCK · Podcast", "MOCK · Recently added", "MOCK · Storytelling"],
+  "relatedEventIds": ["MS65368", "MS65370"],
+  "year": 2027,
+  "scopes": ["sxsw"],
+  "updatedAt": "2027-01-02T13:45:00-03:00",
+  "order": 0
+}
+```
+
+- **`id`** — this entry's own id, lowercase, unique, stable. In `content.mock.json` it must start with `mock-`.
+- **`eventId`** — the Chronos event id, as the API writes it (`MS65367`, `OE47263`).
+- **`tags`** — invented chips. In `content.mock.json` every tag must start with `MOCK · `. An EDU overlay may leave this empty, because EDU already serves real tags.
+- **`relatedEventIds`** — Chronos event ids of related sessions. An entry may not list itself.
+- **`scopes`** / **`year`** / **`updatedAt`** / **`order`** — the same rules as every other section.
+
+> ⚠️ **An entry carries no session identity** — no `name`, `title`, `venueId`, `format`, `event_type`, `track`, `image` or `thumbnail`.
+
+**One event gets one overlay per festival year.**
+
+### Why `content.json` may not carry a single row
+
+Any `eventDetailOverlays` entry in `content.json` is a hard validation error, whatever its id. `content.json` therefore declares `"eventDetailOverlays": {"entries": []}` and nothing more. Mock entries live in `content.mock.json`.
+
+chronos-mobile does **not** read this section yet. The contract is published so a later ticket can overlay it behind a kill switch; until then the app ignores it, which is safe in both directions.
+
+### When to delete it
+
+The day the 2027 feeds serve tags and `related_events`, this section has no reason to exist and both the rows and the contract should go.
+
 ## Authored `updatedAt`
 
-Five sections carry a per-entry `updatedAt` that **you write and publish never touches**: `closures`, `shuttles`, `links`, `venueCategories` and `eduEventTimes`. The rule behind that is one line:
+Six sections carry a per-entry `updatedAt` that **you write and publish never touches**: `closures`, `shuttles`, `links`, `venueCategories`, `eduEventTimes` and `eventDetailOverlays`. The rule behind that is one line:
 
 > `stampUpdatedAt` in `publish.mjs` exists for the image cache-busting contract `buildImageSource` depends on (`content-image.ts`). A section that carries **no image** is never stamped.
 
-Banners, sponsors and POIs all carry an image reference, so publish stamps each entry's `updatedAt` when anything else about it changes, and leaves it alone when nothing has. Closures, routes, stops, links, venue categories and EDU session times carry no image at all, so there is nothing for a stamp to bust — and stamping would do active harm. For a closure the field is content in its own right (the detail sheet shows "Friday, March 12, 2027 9:41 AM"), so a publish time would overwrite real content. For the rest it is the editor's own freshness signal — for the two overlay sections, the answer to "when was this invented, and is it still what the feed needs?". In every case the field is passed through untouched, and there is a test per section pinning it.
+Banners, sponsors and POIs all carry an image reference, so publish stamps each entry's `updatedAt` when anything else about it changes, and leaves it alone when nothing has. Closures, routes, stops, links, venue categories, EDU session times and Details overlays carry no image at all, so there is nothing for a stamp to bust — and stamping would do active harm. For a closure the field is content in its own right (the detail sheet shows "Friday, March 12, 2027 9:41 AM"), so a publish time would overwrite real content. For the rest it is the editor's own freshness signal — for the overlay sections, the answer to "when was this invented, and is it still what the feed needs?". In every case the field is passed through untouched, and there is a test per section pinning it.
 
 Two consequences: the timestamp must be written **with an explicit offset** (`-05:00`, `-06:00`, or `Z`) and with a real calendar date, since a bare local time would be read in whatever zone the phone is set to; and **editing it is a change**, so it bumps the document's revision on the next publish.
 
@@ -526,7 +576,7 @@ The `gh-pages` branch is the **published artifact** — it's generated entirely 
 
 `tests/fixtures/content-payload.json` is a copy of chronos-mobile's own test fixture for the same data contract (`src/features/slices/content/content-codecs.ts`). If that contract changes on the mobile side, **re-copy its fixture here** — the `validate.test.mjs` test that checks this fixture validates clean is the tripwire that catches the two schemas drifting apart. There's no mechanical link between the two repos; this is the only thing holding them in sync.
 
-**`pois`, `closures`, `shuttles`, `links`, `venueCategories` and `eduEventTimes` are currently ahead of the app.** The contract, the validator and the fixture here define them, but chronos-mobile's `content-codecs.ts` has no codec for any of the six yet, so the app reads all six sections as unknown and ignores them. That's safe in both directions — nothing breaks, nothing renders. When the mobile ticket adds the codecs, re-copy its fixture over this one and the tripwire covers them too. (`tests/fixtures/content-payload.json` is deliberately **not** updated here: it is the mobile side's fixture, and re-syncing it is that ticket's job, not this one's.)
+**`pois`, `closures`, `shuttles`, `links`, `venueCategories`, `eduEventTimes` and `eventDetailOverlays` are currently ahead of the app.** The contract, the validator and the fixture here define them, but chronos-mobile's `content-codecs.ts` has no codec for any of the seven yet, so the app reads all seven sections as unknown and ignores them. That's safe in both directions — nothing breaks, nothing renders. When the mobile ticket adds the codecs, re-copy its fixture over this one and the tripwire covers them too. (`tests/fixtures/content-payload.json` is deliberately **not** updated here: it is the mobile side's fixture, and re-syncing it is that ticket's job, not this one's.)
 
 ## Local development
 

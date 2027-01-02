@@ -31,6 +31,7 @@ function mockRows(content) {
     ...content.links.entries,
     ...content.venueCategories.entries,
     ...content.eduEventTimes.entries,
+    ...content.eventDetailOverlays.entries,
   ]
 }
 
@@ -145,7 +146,31 @@ function eduTime(overrides = {}) {
   }
 }
 
-function docWith({pois = [], closures = [], shuttles, links = [], venueCategories = [], eduEventTimes = [], banners, sponsors} = {}) {
+function eventDetailOverlay(overrides = {}) {
+  return {
+    id: 'detail-overlay-ms65367',
+    eventId: 'MS65367',
+    tags: ['MOCK · Podcast'],
+    relatedEventIds: ['MS65368'],
+    year: 2027,
+    scopes: ['sxsw'],
+    updatedAt: '2027-01-02T13:45:00-03:00',
+    order: 0,
+    ...overrides,
+  }
+}
+
+function docWith({
+  pois = [],
+  closures = [],
+  shuttles,
+  links = [],
+  venueCategories = [],
+  eduEventTimes = [],
+  eventDetailOverlays = [],
+  banners,
+  sponsors,
+} = {}) {
   return {
     banners: banners ?? {clubhouse: [], loggedOut: [], common: []},
     sponsors: sponsors ?? {masterSponsors: [], majorSponsors: []},
@@ -155,6 +180,7 @@ function docWith({pois = [], closures = [], shuttles, links = [], venueCategorie
     links: {entries: links},
     venueCategories: {entries: venueCategories},
     eduEventTimes: {entries: eduEventTimes},
+    eventDetailOverlays: {entries: eventDetailOverlays},
   }
 }
 
@@ -224,6 +250,19 @@ test('an EDU session time is refused in content.json whatever its prefix, and re
     ),
   )
   assert.deepEqual(errorsFor(docWith({eduEventTimes: [eduTime({id: `${MOCK_ID_PREFIX}edu-times`})]}), true), [])
+})
+
+test('a Details overlay is refused in content.json whatever its prefix, and required to carry mock- in the other', () => {
+  for (const id of [`${MOCK_ID_PREFIX}detail-overlay`, 'detail-overlay-ms65367']) {
+    const errors = errorsFor(docWith({eventDetailOverlays: [eventDetailOverlay({id})]}), false)
+    assert.ok(errors.some(e => e.includes('may carry rows in content.mock.json only')), `${id}: ${errors.join('; ')}`)
+  }
+  assert.ok(
+    errorsFor(docWith({eventDetailOverlays: [eventDetailOverlay({id: 'detail-overlay-ms65367'})]}), true).some(e =>
+      e.includes(`must start with "${MOCK_ID_PREFIX}"`),
+    ),
+  )
+  assert.deepEqual(errorsFor(docWith({eventDetailOverlays: [eventDetailOverlay({id: `${MOCK_ID_PREFIX}detail-overlay`})]}), true), [])
 })
 
 test('a shuttle or link id without the mock- prefix is an error in content.mock.json', () => {
@@ -319,7 +358,7 @@ test('the committed content.json validates clean under content.json rules', () =
   assert.deepEqual(errors, [])
 })
 
-test('the committed content.json declares every map and link section, empty', () => {
+test('the committed content.json declares every map, link and overlay section, empty', () => {
   // The declaration is for the *reader of the draft*: it says the section exists and is
   // validated here, while carrying no invented data. It is not a claim about the published
   // document — publish normalises an absent section to an empty one, so these declarations
@@ -332,9 +371,10 @@ test('the committed content.json declares every map and link section, empty', ()
   assert.deepEqual(content.links, {entries: []})
   assert.deepEqual(content.venueCategories, {entries: []})
   assert.deepEqual(content.eduEventTimes, {entries: []})
+  assert.deepEqual(content.eventDetailOverlays, {entries: []})
 })
 
-test('the committed content.json carries no POI, closure, shuttle, link, venue-category or EDU-time rows at all', () => {
+test('the committed content.json carries no POI, closure, shuttle, link, venue-category, EDU-time or Details-overlay rows at all', () => {
   const content = loadContent('content.json')
   assert.deepEqual(content.pois.entries, [])
   assert.deepEqual(content.closures.entries, [])
@@ -343,6 +383,7 @@ test('the committed content.json carries no POI, closure, shuttle, link, venue-c
   assert.deepEqual(content.links.entries, [])
   assert.deepEqual(content.venueCategories.entries, [])
   assert.deepEqual(content.eduEventTimes.entries, [])
+  assert.deepEqual(content.eventDetailOverlays.entries, [])
 })
 
 // --- content.mock.json is valid and complete --------------------------------
@@ -437,9 +478,39 @@ test('content.mock.json spreads EDU session times across the EDU festival days',
   }
 })
 
+test('content.mock.json overlays Details tags and related events onto real 2027 ids, with MOCK · tags', () => {
+  // SXSW 2027 serves no tags and no related events; EDU 2027 serves tags and no related events.
+  // 2026 shares no event ids with 2027, and the web API matches the mobile gap, so these rows
+  // are the last step of the data cascade. EDU overlays carry related ids only — inventing tags
+  // there would hide the live ones.
+  const entries = loadContent('content.mock.json').eventDetailOverlays.entries
+  const sxsw = entries.filter(e => e.scopes.includes('sxsw'))
+  const edu = entries.filter(e => e.scopes.includes('edu'))
+  assert.ok(sxsw.length >= 2, `expected SXSW overlays, found ${sxsw.length}`)
+  assert.ok(edu.length >= 2, `expected EDU overlays, found ${edu.length}`)
+  for (const entry of sxsw) {
+    assert.match(entry.eventId, /^MS\d+$/, `${entry.id} does not name a real SXSW event id`)
+    assert.ok(entry.tags.length > 0, `${entry.id} has no mocked tags`)
+    assert.ok(entry.relatedEventIds.length > 0, `${entry.id} has no related events`)
+    for (const tag of entry.tags) {
+      assert.ok(tag.startsWith('MOCK · '), `${entry.id} tag "${tag}" is missing the MOCK · prefix`)
+    }
+  }
+  for (const entry of edu) {
+    assert.match(entry.eventId, /^(OE|PP)\d+$/, `${entry.id} does not name a real EDU event id`)
+    assert.deepEqual(entry.tags, [], `${entry.id} invents tags EDU already serves`)
+    assert.ok(entry.relatedEventIds.length > 0, `${entry.id} has no related events`)
+  }
+  for (const entry of entries) {
+    assert.ok(!('name' in entry), `${entry.id} carries a name, which the events feed owns`)
+    assert.ok(!entry.relatedEventIds.includes(entry.eventId), `${entry.id} lists itself as related`)
+  }
+})
+
 test('content.mock.json raises the preview-mode warning on every run', () => {
   const {warnings} = validateDocument(loadContent('content.mock.json'), {assetsDir: IMAGES, mock: true})
   assert.ok(warnings.some(w => w.includes('preview-mode testing aid')), warnings.join('; '))
+  assert.ok(warnings.some(w => w.includes('invented Details overlay')), warnings.join('; '))
 })
 
 test("content.mock.json's shuttle cross-references resolve in both directions", () => {

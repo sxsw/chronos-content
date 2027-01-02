@@ -184,6 +184,23 @@ function venueCategoryRow(entry) {
 }
 
 /**
+ * One Details overlay. Tags and related ids are shown as authored — including the `MOCK · `
+ * prefix on every mocked tag — because that prefix is the visible fence, not decoration.
+ */
+function eventDetailOverlayRow(entry) {
+  const tags = Array.isArray(entry.tags) ? entry.tags.join(', ') : '—'
+  const related = Array.isArray(entry.relatedEventIds) ? entry.relatedEventIds.join(', ') : '—'
+  return `<div class="poi">
+    <div><strong>event ${escapeHtml(String(entry.eventId))}</strong> <span class="poi-meta">${escapeHtml(entry.id)}</span></div>
+    <div class="poi-meta">tags: ${escapeHtml(tags || 'none')} &middot; related: ${escapeHtml(related || 'none')}</div>
+    <div class="poi-meta">${escapeHtml(String(entry.year))} &middot; ${escapeHtml(
+      Array.isArray(entry.scopes) ? entry.scopes.join('/') : '—',
+    )}</div>
+    <div class="poi-meta">updated ${escapeHtml(String(entry.updatedAt ?? '—'))}</div>
+  </div>`
+}
+
+/**
  * One EDU session time. The window is shown as the author wrote it — a festival day plus local
  * 24-hour times, never converted — because converting it here is exactly the mistake the format
  * exists to prevent. A missing `to` reads "no published end time", as a route's absent service
@@ -212,6 +229,7 @@ export function renderPreview(document, warnings = []) {
   const linkEntries = [...(document.links?.entries ?? [])].sort(byOrderThenId)
   const venueCategoryEntries = [...(document.venueCategories?.entries ?? [])].sort(byOrderThenId)
   const eduEventTimeEntries = [...(document.eduEventTimes?.entries ?? [])].sort(byOrderThenId)
+  const eventDetailOverlayEntries = [...(document.eventDetailOverlays?.entries ?? [])].sort(byOrderThenId)
   const clubhouseBanners = [...document.banners.clubhouse].sort(byOrderThenId)
   const loggedOutBanners = [...document.banners.loggedOut].sort(byOrderThenId)
   const commonBanners = [...document.banners.common].sort(byOrderThenId)
@@ -269,7 +287,7 @@ export function renderPreview(document, warnings = []) {
 <body>
   <header>
     <h1>Chronos content — revision ${document.revision}</h1>
-    <p>Published ${escapeHtml(document.updatedAt)} &middot; ${totalBanners} banner(s) &middot; ${sponsors.length} sponsor(s) &middot; ${poiEntries.length} POI(s) &middot; ${closureEntries.length} closure(s) &middot; ${shuttleRoutes.length} shuttle route(s) &middot; ${shuttleStops.length} stop(s) &middot; ${linkEntries.length} event link(s) &middot; ${venueCategoryEntries.length} venue categor${venueCategoryEntries.length === 1 ? 'y' : 'ies'} &middot; ${eduEventTimeEntries.length} EDU session time(s)</p>
+    <p>Published ${escapeHtml(document.updatedAt)} &middot; ${totalBanners} banner(s) &middot; ${sponsors.length} sponsor(s) &middot; ${poiEntries.length} POI(s) &middot; ${closureEntries.length} closure(s) &middot; ${shuttleRoutes.length} shuttle route(s) &middot; ${shuttleStops.length} stop(s) &middot; ${linkEntries.length} event link(s) &middot; ${venueCategoryEntries.length} venue categor${venueCategoryEntries.length === 1 ? 'y' : 'ies'} &middot; ${eduEventTimeEntries.length} EDU session time(s) &middot; ${eventDetailOverlayEntries.length} Details overlay(s)</p>
     ${warningsHtml}
   </header>
   <section>
@@ -316,6 +334,11 @@ export function renderPreview(document, warnings = []) {
     <h2>EDU session times</h2>
     <p class="poi-meta">A preview-mode testing aid, never content: invented dates and times for SXSW EDU, which serves none while it is in preview mode. No production build may read this section.</p>
     ${eduEventTimeEntries.length === 0 ? '<p>none</p>' : eduEventTimeEntries.map(eduEventTimeRow).join('\n')}
+  </section>
+  <section>
+    <h2>Session Detail overlays</h2>
+    <p class="poi-meta">A testing aid, never content: invented tags and related event ids for Session Detail, which the 2027 feeds do not serve. No production build may read this section. Every mocked tag is prefixed <code>MOCK · </code>.</p>
+    ${eventDetailOverlayEntries.length === 0 ? '<p>none</p>' : eventDetailOverlayEntries.map(eventDetailOverlayRow).join('\n')}
   </section>
 </body>
 </html>

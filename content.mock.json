@@ -786,5 +786,59 @@
         "order": 8
       }
     ]
+  },
+  "eventDetailOverlays": {
+    "entries": [
+      {
+        "id": "mock-detail-overlay-ms65367",
+        "eventId": "MS65367",
+        "tags": ["MOCK · Podcast", "MOCK · Recently added", "MOCK · Storytelling"],
+        "relatedEventIds": ["MS65368", "MS65370"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "updatedAt": "2027-01-02T13:45:00-03:00",
+        "order": 0
+      },
+      {
+        "id": "mock-detail-overlay-ms65368",
+        "eventId": "MS65368",
+        "tags": ["MOCK · Music"],
+        "relatedEventIds": ["MS65367"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "updatedAt": "2027-01-02T13:45:00-03:00",
+        "order": 1
+      },
+      {
+        "id": "mock-detail-overlay-ms65370",
+        "eventId": "MS65370",
+        "tags": ["MOCK · Film"],
+        "relatedEventIds": ["MS65367", "MS65371"],
+        "year": 2027,
+        "scopes": ["sxsw"],
+        "updatedAt": "2027-01-02T13:45:00-03:00",
+        "order": 2
+      },
+      {
+        "id": "mock-detail-overlay-oe47263",
+        "eventId": "OE47263",
+        "tags": [],
+        "relatedEventIds": ["OE47264", "OE47265"],
+        "year": 2027,
+        "scopes": ["edu"],
+        "updatedAt": "2027-01-02T13:45:00-03:00",
+        "order": 3
+      },
+      {
+        "id": "mock-detail-overlay-oe47264",
+        "eventId": "OE47264",
+        "tags": [],
+        "relatedEventIds": ["OE47263"],
+        "year": 2027,
+        "scopes": ["edu"],
+        "updatedAt": "2027-01-02T13:45:00-03:00",
+        "order": 4
+      }
+    ]
   }
 }

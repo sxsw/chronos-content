@@ -775,6 +775,56 @@ test('a draft with no eduEventTimes section still publishes, as an empty entries
   assert.deepEqual(document.eduEventTimes, {entries: []})
 })
 
+function eventDetailOverlay(overrides = {}) {
+  return {
+    id: 'mock-detail-overlay-ms65367',
+    eventId: 'MS65367',
+    tags: ['MOCK · Podcast'],
+    relatedEventIds: ['MS65368'],
+    year: 2027,
+    scopes: ['sxsw'],
+    updatedAt: '2027-01-02T13:45:00-03:00',
+    order: 0,
+    ...overrides,
+  }
+}
+
+function draftWithOverlays(entries) {
+  return {
+    banners: {clubhouse: [], loggedOut: [], common: []},
+    sponsors: {masterSponsors: [], majorSponsors: []},
+    eventDetailOverlays: {entries},
+  }
+}
+
+test('the eventDetailOverlays section survives publish instead of being dropped by the allowlist', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const {document} = publish({draft: draftWithOverlays([eventDetailOverlay()]), assetsDir, previous: null, outDir: makeOutDir()})
+  assert.equal(document.eventDetailOverlays.entries.length, 1)
+  assert.equal(document.eventDetailOverlays.entries[0].id, 'mock-detail-overlay-ms65367')
+  assert.deepEqual(document.eventDetailOverlays.entries[0].tags, ['MOCK · Podcast'])
+  assert.deepEqual(document.eventDetailOverlays.entries[0].relatedEventIds, ['MS65368'])
+})
+
+test('a Details overlay updatedAt is authored content and is never overwritten by the publish stamp', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const {document} = publish({
+    draft: draftWithOverlays([eventDetailOverlay()]),
+    assetsDir,
+    previous: null,
+    outDir: makeOutDir(),
+    now: '2026-01-01T00:00:00.000Z',
+  })
+  assert.equal(document.eventDetailOverlays.entries[0].updatedAt, '2027-01-02T13:45:00-03:00')
+})
+
+test('a draft with no eventDetailOverlays section still publishes, as an empty entries array', () => {
+  const assetsDir = makeAssetsDir({'a.png': PNG_BYTES})
+  const draft = {banners: {clubhouse: [], loggedOut: [], common: [banner()]}, sponsors: {masterSponsors: [], majorSponsors: []}}
+  const {document} = publish({draft, assetsDir, previous: null, outDir: makeOutDir()})
+  assert.deepEqual(document.eventDetailOverlays, {entries: []})
+})
+
 // --- adding an empty section publishes nothing -------------------------------
 // This is why gh-pages' content.json is still revision 7 with only `banners` and
 // `sponsors`: the comparison normalises an absent section to an empty one, so a draft that
@@ -799,6 +849,7 @@ test('adding an empty section to a draft publishes nothing against a previous do
     links: {entries: []},
     venueCategories: {entries: []},
     eduEventTimes: {entries: []},
+    eventDetailOverlays: {entries: []},
   }
   const second = publish({draft: withEmptySections, assetsDir, previous, outDir, now: '2026-12-30T00:00:00.000Z'})
   assert.equal(second.unchanged, true)
